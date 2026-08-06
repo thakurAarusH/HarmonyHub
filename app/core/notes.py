@@ -1,9 +1,3 @@
-"""
-app/core/notes.py
-===================
-Musical note naming utilities. Pure math — a MIDI note table and a
-Hz-to-note-name converter. No dependencies beyond numpy, no Qt.
-"""
 
 import numpy as np
 
@@ -26,9 +20,6 @@ NOTE_LABELS = list(NOTE_TABLE.keys())
 
 
 def freq_to_note_name(freq: float):
-    """freq (Hz) -> (note_str, cents_deviation).
-    cents=0 means perfectly in tune, otherwise roughly ±50.
-    Returns ("--", 0.0) for freq <= 0."""
     if freq <= 0:
         return "--", 0.0
     midi = 69 + 12 * np.log2(freq / 440.0)
@@ -40,6 +31,5 @@ def freq_to_note_name(freq: float):
 
 
 def note_name_to_freq(note: str):
-    """Reverse lookup, e.g. 'A4' -> 440.0. Returns None if not found.
-    Used by the Tuner page for reference-pitch / target-note display."""
+    
     return NOTE_TABLE.get(note)

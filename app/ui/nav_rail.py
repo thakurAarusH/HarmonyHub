@@ -1,12 +1,3 @@
-"""
-app/ui/nav_rail.py
-====================
-The left navigation rail. Icon + label stacked vertically, VS-Code-adjacent
-but with a smoothly sliding selection pill (QPropertyAnimation on geometry)
-and a soft hover glow per item. A small pulsing connection dot lives in the
-footer so the rail always communicates hardware state, even when idle.
-"""
-
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QRect, QEasingCurve, QPropertyAnimation, pyqtSignal
 
@@ -18,9 +9,6 @@ ITEM_HEIGHT = 72
 
 
 class _NavItem(QtWidgets.QWidget):
-    """One clickable entry: icon above a small label. Paints its own
-    hover glow (opacity-animated) — the parent rail owns the selection
-    pill separately so it can slide smoothly *across* items."""
 
     clicked = pyqtSignal()
 
@@ -37,7 +25,7 @@ class _NavItem(QtWidgets.QWidget):
         self._hover_anim.setDuration(160)
         self._hover_anim.setEasingCurve(QEasingCurve.OutCubic)
 
-    # ── animated property: hoverOpacity ─────────────────────────
+
     def getHoverOpacity(self):
         return self._hover_opacity
 
@@ -73,7 +61,7 @@ class _NavItem(QtWidgets.QWidget):
 
         rect = self.rect()
 
-        # Hover glow (soft rounded rect, fades in/out)
+
         if self._hover_opacity > 0.001 and not self._is_active:
             glow_color = QtGui.QColor(Colors.bg_surface)
             glow_color.setAlphaF(0.7 * self._hover_opacity)
@@ -82,13 +70,13 @@ class _NavItem(QtWidgets.QWidget):
             pad = 8
             p.drawRoundedRect(rect.adjusted(pad, 4, -pad, -4), Radius.md, Radius.md)
 
-        # Icon
+
         icon_color = Colors.text_primary if self._is_active else Colors.text_secondary
         icon_rect = QtCore.QRectF(0, 12, self.width(), 24)
         icon_rect.moveLeft((self.width() - 24) / 2)
         Icons.paint(p, self.icon_name, icon_rect, icon_color, stroke_width=1.8)
 
-        # Label
+
         p.setPen(QtGui.QColor(Colors.text_primary if self._is_active else Colors.text_tertiary))
         font = QtGui.QFont()
         font.setFamily("Inter")
@@ -100,8 +88,6 @@ class _NavItem(QtWidgets.QWidget):
 
 
 class _ConnectionDot(QtWidgets.QWidget):
-    """Small pulsing dot in the rail footer. Green + slow pulse when
-    connected, dim red + steady when not — never just static/frozen."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -146,7 +132,6 @@ class _ConnectionDot(QtWidgets.QWidget):
 
 
 class NavRail(QtWidgets.QWidget):
-    """items: list of (key, icon_name, label) tuples, in display order."""
 
     pageChanged = pyqtSignal(str)
 
@@ -162,7 +147,7 @@ class NavRail(QtWidgets.QWidget):
         layout.setContentsMargins(0, Spacing.md, 0, Spacing.sm)
         layout.setSpacing(0)
 
-        # Wordmark
+
         logo = QtWidgets.QLabel("H")
         logo.setAlignment(Qt.AlignCenter)
         logo.setFixedHeight(40)
@@ -185,8 +170,7 @@ class NavRail(QtWidgets.QWidget):
         self.connection_dot = _ConnectionDot(self)
         layout.addWidget(self.connection_dot)
 
-        # Selection indicator — a separate sibling widget so it can slide
-        # smoothly *across* items instead of snapping between them.
+
         self._indicator = QtWidgets.QWidget(self)
         self._indicator.setStyleSheet(
             f"background-color: {Colors.accent}; border-radius: 2px;"
@@ -199,7 +183,7 @@ class NavRail(QtWidgets.QWidget):
         self._indicator_anim.setEasingCurve(QEasingCurve.OutCubic)
 
         if self._order:
-            # Position instantly (no slide) for the initial state
+
             QtCore.QTimer.singleShot(0, lambda: self.set_active(self._order[0], animate=False))
 
     def _on_item_clicked(self, key):
@@ -232,6 +216,6 @@ class NavRail(QtWidgets.QWidget):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing, True)
         p.fillRect(self.rect(), QtGui.QColor(Colors.bg_base))
-        # right border
+
         p.setPen(QtGui.QPen(QtGui.QColor(Colors.border_subtle), 1))
         p.drawLine(self.width() - 1, 0, self.width() - 1, self.height())

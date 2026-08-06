@@ -1,17 +1,13 @@
-"""
-app/ui/splash_screen.py
-=========================
-Splash screen shown at launch. Fades in, steps through status messages
-while the real backend actually initializes behind it (see main.py —
-these aren't fake delays, each step corresponds to real work), then
-fades out into the main window.
-"""
-
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QEasingCurve, QPropertyAnimation, pyqtSignal
 
 from app.ui.theme import Colors, Typography
-from app.config import APP_NAME, APP_VERSION
+from app.config import (
+    APP_NAME,
+    APP_VERSION,
+    APP_AUTHOR,
+    APP_GITHUB,
+)
 
 STEPS = [
     "Initializing Audio Engine",
@@ -25,13 +21,7 @@ STEP_DURATION_MS = 420
 
 
 class SplashScreen(QtWidgets.QWidget):
-    """Emits `finished` once the fade-out completes. Call `start()` to
-    begin — it runs its own fixed-cadence sequence through STEPS driven
-    by an internal timer, so it always looks alive even if real init
-    finishes instantly or hangs. Real initialization work should happen
-    *in parallel* with the splash (see main.py's boot() pattern), not by
-    calling `advance()` externally — the internal timer already owns
-    stepping, and driving it from both places at once would skip steps."""
+    
 
     finished = pyqtSignal()
 
@@ -70,7 +60,7 @@ class SplashScreen(QtWidgets.QWidget):
         self._step_timer = QtCore.QTimer(self)
         self._step_timer.timeout.connect(self._auto_advance)
 
-    # ── animated property: stepProgress (drives the thin progress bar) ──
+    
     def getStepProgress(self):
         return self._step_progress
 
@@ -93,13 +83,11 @@ class SplashScreen(QtWidgets.QWidget):
     def start(self):
         self.show()
         self._fade_in.start()
-        self.advance()   # show first step immediately
+        self.advance()   
         self._step_timer.start(STEP_DURATION_MS)
 
     def advance(self):
-        """Move to the next step. Safe to call more times than len(STEPS) —
-        extra calls are ignored. Exposed so real init code can drive this
-        directly instead of relying purely on the timer."""
+        
         if self._step_index >= len(STEPS) - 1:
             return
         self._step_index += 1
@@ -150,6 +138,20 @@ class SplashScreen(QtWidgets.QWidget):
         p.setFont(ver_font)
         p.setPen(QtGui.QColor(Colors.text_tertiary))
         p.drawText(QtCore.QRectF(0, 128, self.width(), 20), Qt.AlignHCenter, f"v{APP_VERSION}")
+        
+        # Developer
+        p.drawText(
+            QtCore.QRectF(0, 148, self.width(), 18),
+            Qt.AlignHCenter,
+            f"Developed by {APP_AUTHOR}"
+        )
+
+        # GitHub
+        p.drawText(
+            QtCore.QRectF(0, 166, self.width(), 18),
+            Qt.AlignHCenter,
+            APP_GITHUB
+        )
 
         # Status text (current step)
         step_font = QtGui.QFont()
@@ -158,11 +160,10 @@ class SplashScreen(QtWidgets.QWidget):
         p.setPen(QtGui.QColor(Colors.text_secondary))
         label = STEPS[self._step_index] if 0 <= self._step_index < len(STEPS) else ""
         if label != "Ready":
-            label = f"{label}\u2026"   # ellipsis, in-progress feel
-        p.drawText(QtCore.QRectF(0, 190, self.width(), 24), Qt.AlignHCenter, label)
+            label = f"{label}\u2026"
+        p.drawText(QtCore.QRectF(0, 205, self.width(), 24), Qt.AlignHCenter, label)
 
-        # Progress bar — segmented, one segment per step, current segment
-        # fills smoothly via stepProgress
+        
         bar_y = 226
         margin = 60
         bar_w = self.width() - margin * 2

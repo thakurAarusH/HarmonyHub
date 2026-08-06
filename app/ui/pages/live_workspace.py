@@ -1,18 +1,4 @@
-"""
-app/ui/pages/live_workspace.py
-=================================
-The Live Analysis tool: large waveform, FFT spectrum, waterfall, and a
-full instrumentation strip (Peak Frequency, Dominant Frequency, Noise
-Floor, Signal Strength, Latency, Classifier, CPU usage, Frame Rate).
 
-Everything here is driven by AppState, not AudioEngine directly. This
-page never computes DSP itself and never touches serial — it only
-feeds raw samples into the visualization widgets (which do their own
-FFT internally) and reads a handful of already-computed properties off
-them for the stat strip. If the port is reconnected via Settings,
-nothing here needs to change: AppState's signals survive across engine
-swaps by design.
-"""
 
 import os
 import time
@@ -39,7 +25,7 @@ class LiveWorkspacePage(QtWidgets.QWidget):
         super().__init__(parent)
         self.app_state = app_state
         self._process = psutil.Process(os.getpid())
-        self._process.cpu_percent()   # prime the measurement (first real call is meaningless)
+        self._process.cpu_percent()   
 
         self._build_ui()
         self._wire_app_state()
@@ -50,13 +36,13 @@ class LiveWorkspacePage(QtWidgets.QWidget):
 
         self._sync_connection_banner(app_state.is_connected)
 
-    # ── UI construction ──────────────────────────────────────────
+    # UI construction
     def _build_ui(self):
         root = QtWidgets.QVBoxLayout(self)
         root.setContentsMargins(Spacing.lg, Spacing.lg, Spacing.lg, Spacing.lg)
         root.setSpacing(Spacing.md)
 
-        # Connection banner
+
         banner_row = QtWidgets.QHBoxLayout()
         self.connection_pill = StatusPill("Disconnected", variant="error")
         banner_row.addWidget(self.connection_pill)
@@ -127,7 +113,7 @@ class LiveWorkspacePage(QtWidgets.QWidget):
 
         root.addWidget(stats_card, stretch=0)
 
-    # ── AppState wiring ──────────────────────────────────────────
+
     def _wire_app_state(self):
         self.app_state.samples_ready.connect(self._on_samples)
         self.app_state.class_changed.connect(self._on_class_changed)
@@ -140,8 +126,7 @@ class LiveWorkspacePage(QtWidgets.QWidget):
         self.waveform_view.append_samples(chunk)
         recent = self.waveform_view.latest_samples(FFT_SIZE)
         self.spectrum_view.set_samples(recent)
-        # Reuse the SAME FFT computation for the waterfall -- no second
-        # FFT for the same data.
+
         self.waterfall_view.push_spectrum(self.spectrum_view.target_db_bins)
 
     def _on_class_changed(self, label: str, confidence: float):
@@ -161,7 +146,7 @@ class LiveWorkspacePage(QtWidgets.QWidget):
         else:
             self.connection_pill.set_state("Disconnected", "error", pulsing=False)
 
-    # ── periodic stat refresh (decoupled from the 30fps visual timers) ──
+
     def _refresh_stats(self):
         self.tile_peak.set_value(self.spectrum_view.peak_frequency_hz)
         self.tile_dominant.set_value(self.spectrum_view.dominant_frequency_hz)
@@ -176,8 +161,7 @@ class LiveWorkspacePage(QtWidgets.QWidget):
         cpu_pct = self._process.cpu_percent()
         self.tile_cpu.set_value(cpu_pct)
 
-    # ── page lifecycle: tell the OLED (once the firmware supports it)
-    #    which mode is active whenever this page becomes visible ──────
+
     def showEvent(self, event):
         super().showEvent(event)
         self.app_state.set_mode("LIVE")

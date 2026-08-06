@@ -1,19 +1,4 @@
-"""
-app/ui/widgets/tuner_needle.py
-=================================
-Analog VU-meter-style needle driven by a real damped spring simulation
-— not a rotating image, not a QPropertyAnimation retriggered on every
-new pitch reading (which would restart/interrupt motion every ~30ms as
-new detections arrive and look nervous/jittery). A continuous spring
-integrator instead: the needle always has a current angle *and*
-velocity, and eases toward whatever the latest target is, however often
-that target changes. That's what gives it real inertia.
 
-Tuned analytically (see the k/zeta sweep used to pick these numbers):
-k=200, zeta=0.75 gives ~0.8° of overshoot and ~240ms settle time --
-enough to feel like it has real mass without being sluggish for a
-musician who wants fast feedback.
-"""
 
 import time
 import math
@@ -53,22 +38,19 @@ class TunerNeedle(QtWidgets.QWidget):
         self._timer.timeout.connect(self._on_tick)
         self._timer.start(int(1000 / fps))
 
-    # ── driving the needle ───────────────────────────────────────
+    #driving the needle,its physics and redering
     def set_cents(self, cents: float, active: bool = True):
-        """cents: signed deviation from perfect pitch, e.g. from
-        PitchDetector / freq_to_note_name. Clamped to +/-CENTS_RANGE so
-        wild mistuning doesn't spin the needle past the dial's ends."""
+
         self._active = active
         self._cents = max(-CENTS_RANGE, min(CENTS_RANGE, cents))
         self._target_angle = (self._cents / CENTS_RANGE) * MAX_ANGLE_DEG
 
     def set_inactive(self):
-        """No pitch currently detected -- spring the needle back to
-        center rather than freezing wherever it last was."""
+
         self._active = False
         self._target_angle = 0.0
 
-    # ── physics ──────────────────────────────────────────────────
+
     def _on_tick(self):
         now = time.perf_counter()
         dt = min(now - self._last_tick, 1.0 / 30.0)   # clamp: a stall shouldn't fling the needle
@@ -80,7 +62,7 @@ class TunerNeedle(QtWidgets.QWidget):
 
         self.update()
 
-    # ── rendering ────────────────────────────────────────────────
+
     def paintEvent(self, event):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing, True)
@@ -98,13 +80,12 @@ class TunerNeedle(QtWidgets.QWidget):
     def _draw_scale(self, p, cx, cy, radius):
         p.setPen(QtGui.QPen(QtGui.QColor(Colors.border_default), 2))
         arc_rect = QtCore.QRectF(cx - radius, cy - radius, radius * 2, radius * 2)
-        # Qt angles: 0 = 3 o'clock, positive = counterclockwise, in 1/16ths of a degree.
-        # Our dial spans MAX_ANGLE_DEG either side of "straight up" (90 deg in Qt terms).
+
         start_angle = (90 - MAX_ANGLE_DEG) * 16
         span_angle = (2 * MAX_ANGLE_DEG) * 16
         p.drawArc(arc_rect, int(start_angle), int(span_angle))
 
-        # Tick marks every 10 cents, emphasized at 0/+-25/+-50
+
         for cents in range(int(-CENTS_RANGE), int(CENTS_RANGE) + 1, 10):
             angle_deg = (cents / CENTS_RANGE) * MAX_ANGLE_DEG
             emphasized = cents in (-50, -25, 0, 25, 50)
@@ -112,7 +93,7 @@ class TunerNeedle(QtWidgets.QWidget):
             self._draw_tick(p, cx, cy, radius, angle_deg, tick_len, emphasized)
 
     def _draw_tick(self, p, cx, cy, radius, angle_deg, length, emphasized):
-        # angle_deg: 0 = straight up, positive = clockwise (sharp/right)
+
         theta = math.radians(90 - angle_deg)   # convert to standard math angle
         outer_x = cx + radius * math.cos(theta)
         outer_y = cy - radius * math.sin(theta)
@@ -135,8 +116,7 @@ class TunerNeedle(QtWidgets.QWidget):
 
         p.save()
         p.translate(cx, cy)
-        p.rotate(self._angle)   # rotate around the pivot -- Qt handles the trig
-
+        p.rotate(self._angle)   
         needle_len = radius * 0.94
         pen = QtGui.QPen(QtGui.QColor(needle_color), 3)
         pen.setCapStyle(Qt.RoundCap)
@@ -144,7 +124,7 @@ class TunerNeedle(QtWidgets.QWidget):
         p.drawLine(QtCore.QPointF(0, -8), QtCore.QPointF(0, -needle_len))
         p.restore()
 
-        # Hub
+
         p.setPen(Qt.NoPen)
         p.setBrush(QtGui.QColor(Colors.bg_elevated))
         p.drawEllipse(QtCore.QPointF(cx, cy), 9, 9)

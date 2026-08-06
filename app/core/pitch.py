@@ -1,12 +1,7 @@
 """
-app/core/pitch.py
-===================
-YIN pitch detection. Pure DSP — no dataset, no training. Finds the
+YIN pitch detection. Pure DSP-no dataset, no training. Finds the
 fundamental frequency of a periodic waveform by locating the lag at
-which the signal most closely repeats itself. This is the exact
-algorithm from the proven dashboard, unchanged.
-"""
-
+which the signal most closely repeats itself."""
 import collections
 import numpy as np
 
@@ -55,8 +50,6 @@ def _parabolic(cmnd, tau):
 
 
 class PitchDetector:
-    """YIN with temporal smoothing (median) and majority-vote note
-    names so the displayed note doesn't flicker frame to frame."""
 
     def __init__(self, sample_rate=SAMPLE_RATE, min_freq=PITCH_MIN_FREQ,
                  max_freq=PITCH_MAX_FREQ, threshold=PITCH_THRESHOLD,
@@ -70,14 +63,12 @@ class PitchDetector:
         self._note_hist = collections.deque(maxlen=smoothing)
 
     def reset(self):
-        """Clear history. Call when switching pages/instruments so old
-        pitch history doesn't bleed into a freshly opened Tuner page."""
+        
         self._freq_hist.clear()
         self._note_hist.clear()
 
     def detect(self, frame: np.ndarray):
-        """Returns (freq_hz, note_str, confidence).
-        freq=0 / note='--' means silence or no clear pitch found."""
+        
         frame = frame.astype(np.float64)
         rms = float(np.sqrt(np.mean(frame ** 2)))
         if rms < self.silence:

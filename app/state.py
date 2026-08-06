@@ -1,21 +1,3 @@
-"""
-app/state.py
-==============
-The single reactive object every page depends on, instead of depending
-on AudioEngine directly. Concrete reason this indirection exists: the
-Settings page lets you change the serial port and reconnect, which
-means the underlying AudioEngine gets destroyed and a new one created.
-Pages wired directly to the old engine's signals would go silently
-dead after a reconnect. Pages wired to AppState's signals instead just
-keep working — AppState re-wires itself to the new engine internally,
-nothing else has to change.
-
-AppState also caches the *current* value of everything, not just
-change events, so a page created after a note was already playing
-(e.g. you open the Tuner mid-session) can read app_state.current_note
-immediately instead of waiting for the next change.
-"""
-
 from PyQt5 import QtCore
 from PyQt5.QtCore import pyqtSignal
 
@@ -24,20 +6,20 @@ from app.config import DEFAULT_SERIAL_PORT, DEFAULT_BAUD_RATE, REFERENCE_PITCH_H
 
 
 class AppState(QtCore.QObject):
-    # ── engine lifecycle ─────────────────────────────────────────
+    #engine lifecycle
     engine_connecting = pyqtSignal()
-    engine_ready = pyqtSignal()      # a new engine just replaced the old one
-    engine_lost = pyqtSignal()       # explicit disconnect / engine torn down
+    engine_ready = pyqtSignal()      
+    engine_lost = pyqtSignal()       
 
-    # ── live values — mirror AudioEngine's signals, survive reconnects ──
+    #live values-mirror AudioEngines signals, survive reconnects
     connection_changed = pyqtSignal(bool)
-    samples_ready = pyqtSignal(object)              # np.ndarray
-    pitch_changed = pyqtSignal(float, str, float)    # freq, note, confidence
+    samples_ready = pyqtSignal(object)              
+    pitch_changed = pyqtSignal(float, str, float)   
     class_changed = pyqtSignal(str, float)
     recording_changed = pyqtSignal(bool)
     recording_saved = pyqtSignal(str)
 
-    # ── settings changes — pages that render differently listen here ──
+    #settings changes-pages that render differently listen here
     noise_reduction_changed = pyqtSignal(bool)
     reference_pitch_changed = pyqtSignal(float)
     logging_enabled_changed = pyqtSignal(bool)
@@ -46,15 +28,14 @@ class AppState(QtCore.QObject):
         super().__init__(parent)
         self.engine: AudioEngine | None = None
 
-        # settings — defaults from config, overridable via the Settings page
+        # settings-defaults from config, overridable via the Settings page
         self.serial_port = DEFAULT_SERIAL_PORT
         self.baud_rate = DEFAULT_BAUD_RATE
         self.noise_reduction_enabled = True
         self.reference_pitch_hz = REFERENCE_PITCH_HZ
         self.logging_enabled = True
 
-        # cached current values — read these directly, no need to wait
-        # for the next signal if a page just opened
+        # cached current values-read these directly, no need to wait and for the next signal if a page just opened
         self.is_connected = False
         self.current_note = "--"
         self.current_freq = 0.0
@@ -62,10 +43,8 @@ class AppState(QtCore.QObject):
         self.current_class = "-"
         self.current_class_confidence = 0.0
 
-    # ── engine lifecycle ─────────────────────────────────────────
+    # engine lifecycle
     def connect_engine(self, port: str = None, baud: int = None):
-        """(Re)connect. Safe to call repeatedly — e.g. from the
-        Settings page's Connect button after changing the port."""
         self.disconnect_engine()
 
         self.serial_port = port or self.serial_port
@@ -89,13 +68,7 @@ class AppState(QtCore.QObject):
 
     def disconnect_engine(self):
         if self.engine is not None:
-            # Explicitly sever the connections *before* stopping the
-            # thread. This matters because a queued cross-thread signal
-            # the old engine emitted right before shutdown can still be
-            # sitting in the event queue — disconnecting first means Qt
-            # drops that stale delivery instead of it landing in
-            # AppState's cached state after a new engine has already
-            # taken over (e.g. right after a Settings reconnect).
+            
             try:
                 self.engine.samples_ready.disconnect(self._on_samples)
                 self.engine.pitch_ready.disconnect(self._on_pitch)
@@ -104,8 +77,7 @@ class AppState(QtCore.QObject):
                 self.engine.recording_changed.disconnect(self.recording_changed)
                 self.engine.recording_saved.disconnect(self.recording_saved)
             except TypeError:
-                pass   # a connection was already severed -- harmless
-
+                pass   
             self.engine.stop()
             self.engine = None
             if self.is_connected:
@@ -113,7 +85,7 @@ class AppState(QtCore.QObject):
                 self.connection_changed.emit(False)
             self.engine_lost.emit()
 
-    # ── actions pages call ───────────────────────────────────────
+  
     def toggle_recording(self):
         if self.engine is not None:
             self.engine.toggle_recording()
@@ -136,7 +108,7 @@ class AppState(QtCore.QObject):
         self.logging_enabled = enabled
         self.logging_enabled_changed.emit(enabled)
 
-    # ── internal relays: engine signal -> cached value + own signal ──
+    # ── internal relays: engine signal -> cached value + own signal -yayyyy
     def _on_samples(self, chunk):
         self.samples_ready.emit(chunk)
 

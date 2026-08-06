@@ -23,17 +23,7 @@ def _parse_args():
 
 
 def _wire_pages(window: MainWindow, app_state: AppState):
-    """
-    The single place that knows about all six tool pages. Guarded with
-    try/except ImportError so the app runs with honest "coming soon"
-    placeholders for any tool not yet built, rather than crashing on a
-    missing module.
-
-    Every page receives the same `app_state` (an AppState instance, never
-    None) rather than a raw engine — engine connectivity is just one of
-    AppState's properties (`app_state.is_connected`), so pages don't need
-    a special code path for "no engine yet" vs. "engine exists."
-    """
+    
     try:
         from app.ui.pages.live_workspace import LiveWorkspacePage
         window.register_page("live", LiveWorkspacePage(app_state))
@@ -72,11 +62,6 @@ def _wire_pages(window: MainWindow, app_state: AppState):
 
 
 def _build_app_state(args) -> AppState:
-    """Always returns a real AppState — engine connectivity is just one
-    of its properties, not a None-vs-not-None branching concern for the
-    rest of the app. Attempts to connect immediately unless --no-connect
-    was passed; a failed connection attempt just leaves is_connected
-    False (see SerialLink's own exception handling), it doesn't raise."""
     app_state = AppState()
     if not args.no_connect:
         port = args.port or DEFAULT_SERIAL_PORT
@@ -105,12 +90,9 @@ def main():
 
     def boot():
         app_state = _build_app_state(args)
-        boot_state["app_state"] = app_state   # kept alive on boot_state for the lifetime of the app
+        boot_state["app_state"] = app_state   # kept alive on boot state for the lifetime of the app
 
-        # THE FIX: fires before Qt/Python start tearing anything down,
-        # no matter how the app is closed. disconnect_engine() joins the
-        # serial background thread before returning, so it can never
-        # call back into a half-destroyed AudioEngine during teardown.
+        
         app.aboutToQuit.connect(app_state.disconnect_engine)
 
         window = MainWindow()
@@ -123,8 +105,7 @@ def main():
     splash.finished.connect(on_splash_finished)
     splash.start()
 
-    # Defer real init to the next event-loop tick so the splash has
-    # actually painted its first frame before we do any construction work.
+    
     QtCore.QTimer.singleShot(50, boot)
 
     sys.exit(app.exec_())

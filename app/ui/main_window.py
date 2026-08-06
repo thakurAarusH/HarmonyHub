@@ -1,22 +1,3 @@
-"""
-app/ui/main_window.py
-=======================
-The application shell: custom title bar + nav rail + animated workspace
-stack. One window, no popups, as specified.
-
-WINDOW CHROME NOTE:
-This is a frameless window with a custom title bar (so it can be themed
-instead of showing a jarring native OS titlebar against our dark UI).
-Move is handled by manual mouse-delta tracking (guaranteed to work on
-every platform/WM). Resize is handled via QWindow.startSystemResize(),
-the modern Qt 5.15+ API that hands off to the OS's native resize
-handling — it's the correct approach, though on a handful of obscure
-Linux window managers without full support for the underlying protocol,
-edge-resize may not respond. That's a graceful degradation (the window
-is still fully usable, just not resizable from a WM that doesn't
-support it), not a crash.
-"""
-
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QPropertyAnimation, QEasingCurve
 
@@ -51,8 +32,6 @@ PAGE_TITLES = {
 #  Title bar
 # ─────────────────────────────────────────────────────────────────
 class _TitleBarButton(QtWidgets.QWidget):
-    """Custom-painted min/max/close button — avoids native button
-    styling entirely so it matches the theme exactly."""
 
     clicked = QtCore.pyqtSignal()
 
@@ -88,9 +67,6 @@ class _TitleBarButton(QtWidgets.QWidget):
 
 
 class TitleBar(QtWidgets.QWidget):
-    """Draggable custom title bar. Shows the app name on the left and
-    the *current page name* in the center — always tells you what
-    you're looking at, even before you've learned the nav icons."""
 
     def __init__(self, main_window, parent=None):
         super().__init__(parent)
@@ -136,8 +112,7 @@ class TitleBar(QtWidgets.QWidget):
         self.page_label.setText(name)
 
     def refresh_maximize_icon(self):
-        """Call after the window's maximized state changes so the
-        button glyph always matches reality (square vs. restore)."""
+
         self.btn_maximize.icon_name = (
             "restore_glyph" if self._win.isMaximized() else "maximize_glyph"
         )
@@ -157,7 +132,7 @@ class TitleBar(QtWidgets.QWidget):
         p.setPen(QtGui.QPen(QtGui.QColor(Colors.border_subtle), 1))
         p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
 
-    # ── manual drag-to-move (works on every platform) ──────────────
+
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             self._drag_pos = event.globalPos() - self._win.frameGeometry().topLeft()
@@ -165,8 +140,7 @@ class TitleBar(QtWidgets.QWidget):
     def mouseMoveEvent(self, event):
         if self._drag_pos is not None and event.buttons() & Qt.LeftButton:
             if self._win.isMaximized():
-                # Un-maximize first so dragging feels natural (matches
-                # the behavior of every mainstream OS window manager)
+
                 self._win.showNormal()
             self._win.move(event.globalPos() - self._drag_pos)
 
@@ -177,18 +151,12 @@ class TitleBar(QtWidgets.QWidget):
         self._drag_pos = None
 
 
-# ─────────────────────────────────────────────────────────────────
-#  Animated page stack — fades the incoming page in
-# ─────────────────────────────────────────────────────────────────
 class AnimatedStack(QtWidgets.QStackedWidget):
     def setCurrentIndexAnimated(self, index):
         self.setCurrentIndex(index)
 
 
-# ─────────────────────────────────────────────────────────────────
-#  Temporary placeholder — replaced page-by-page in upcoming chunks.
-#  Honest "not built yet", not a fake feature.
-# ─────────────────────────────────────────────────────────────────
+
 class ComingSoonPage(QtWidgets.QWidget):
     def __init__(self, page_key: str, parent=None):
         super().__init__(parent)
@@ -218,9 +186,7 @@ class ComingSoonPage(QtWidgets.QWidget):
         layout.addWidget(sub)
 
 
-# ─────────────────────────────────────────────────────────────────
-#  Resize grip (edges + corners)
-# ─────────────────────────────────────────────────────────────────
+
 class _ResizeGrip(QtWidgets.QWidget):
     def __init__(self, main_window, edge, cursor, parent=None):
         super().__init__(parent)
@@ -239,9 +205,7 @@ class _ResizeGrip(QtWidgets.QWidget):
 #  Main window
 # ─────────────────────────────────────────────────────────────────
 class MainWindow(QtWidgets.QWidget):
-    """A QWidget (not QMainWindow) used as a frameless top-level window —
-    QMainWindow's built-in title bar/menu/status bar machinery isn't
-    needed since everything here is custom-painted."""
+    
 
     def __init__(self):
         super().__init__()
@@ -281,7 +245,7 @@ class MainWindow(QtWidgets.QWidget):
             self._pages[key] = page
             self.stack.addWidget(page)
 
-        # Sync initial title-bar label with the rail's default selection
+        
         first_key = NAV_ITEMS[0][0]
         self.title_bar.set_page_name(PAGE_TITLES[first_key])
         self.stack.setCurrentWidget(self._pages[first_key])
@@ -336,8 +300,7 @@ class MainWindow(QtWidgets.QWidget):
         self.title_bar.set_page_name(PAGE_TITLES.get(key, key))
 
     def register_page(self, key: str, widget: QtWidgets.QWidget):
-        """Replace the temporary ComingSoonPage for `key` with a real
-        page widget. Used as each tool page gets built in later chunks."""
+        
         old = self._pages.get(key)
         index = self.stack.indexOf(old) if old is not None else -1
         if index >= 0:

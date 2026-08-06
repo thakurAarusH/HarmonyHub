@@ -1,16 +1,3 @@
-"""
-app/ui/widgets/indicators.py
-==============================
-StatusPill: colored dot + text, with an optional pulsing halo for
-in-progress states (connecting, searching) so the UI communicates
-what's happening even when nothing else on screen is moving.
-
-ToggleSwitch: animated iOS-style switch for Settings.
-
-AnimatedNumberLabel: a bare animated number for dropping into any
-layout (e.g. an inline confidence percentage) — StatTile wraps a
-similar mechanism with a label above it; this is the label-less version.
-"""
 
 import math
 
@@ -99,9 +86,7 @@ class StatusPill(QtWidgets.QWidget):
 
 
 class ToggleSwitch(QtWidgets.QWidget):
-    """iOS-style animated toggle. Emits toggled(bool) on user click only
-    (programmatic set_checked() defaults to silent, matching normal Qt
-    widget convention of not re-firing signals on setValue-style calls)."""
+
 
     toggled = pyqtSignal(bool)
 
@@ -167,8 +152,7 @@ class ToggleSwitch(QtWidgets.QWidget):
 
 
 class AnimatedNumberLabel(QtWidgets.QWidget):
-    """A bare animated number — for an inline value (e.g. a confidence
-    percentage) with no label/card chrome of its own."""
+
 
     def __init__(self, decimals: int = 0, suffix: str = "", size: int = 20,
                  color: str = None, parent=None):

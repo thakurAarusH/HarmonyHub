@@ -1,22 +1,4 @@
-"""
-app/ui/pages/tuner_page.py
-=============================
-The Instrument Tuner tool: large note name, the spring-physics needle,
-frequency + reference pitch + cents deviation, confidence, a recent
-pitch history strip, and mini waveform/FFT for context.
 
-Reference pitch note: PitchDetector / freq_to_note_name (app/core/*)
-are fixed to a standard A4=440Hz reference, and that code is already
-tested and unchanged. Rather than touch it, changing the reference
-pitch here applies a constant, analytically-verified cents shift on
-top of the existing A440-relative measurement:
-    adjusted_cents = raw_440_cents - 1200*log2(ref_hz / 440.0)
-This is mathematically exact (verified against a direct alternate-
-reference computation) and matches how real hardware tuners work: the
-note NAME is still assigned using the standard A440 grid (a few cents
-of reference shift never changes which note is nearest), only the
-needle/cents readout shifts.
-"""
 
 import time
 import collections
@@ -39,9 +21,7 @@ HISTORY_SAMPLE_INTERVAL_S = 0.1
 
 
 class PitchHistoryStrip(QtWidgets.QWidget):
-    """Small scrolling strip of recent cents-deviation readings --
-    lets a musician see whether they've been drifting sharp/flat over
-    the last several seconds, not just the instantaneous needle."""
+
 
     def __init__(self, seconds: float = HISTORY_SECONDS, parent=None):
         super().__init__(parent)

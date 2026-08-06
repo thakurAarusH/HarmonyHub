@@ -1,25 +1,8 @@
-"""
-app/ui/theme.py
-================
-The design system. Every color, spacing value, radius, and font used
-anywhere in the app is defined here — nowhere else. If a widget needs a
-new color, it gets added here first, not hardcoded at the call site.
-
-AESTHETIC BRIEF (for anyone editing this file later):
-Professional laboratory / measurement instrument. Think Fluke multimeters,
-RME audio interfaces, oscilloscope UIs — precise, calm, low-saturation,
-purposeful color. NOT cyberpunk, NOT gaming RGB, NOT flat "SaaS dashboard"
-either. Every color used at full saturation should mean something specific
-(recording = amber-red, connected = calibrated green, selected = instrument
-blue) rather than being decorative.
-"""
-
 from PyQt5 import QtGui
 
 
 class Colors:
-    """All color tokens. Hex strings (for QSS) — use QtGui.QColor(Colors.X)
-    when a QColor object is needed instead of a string."""
+
 
     # ── Surfaces (darkest to lightest) ──────────────────────────
     bg_void      = "#0D0F13"   # window background, behind everything
@@ -95,16 +78,11 @@ class Radius:
 
 
 class Typography:
-    """Font families with sane fallback chains — no bundled font files,
-    everything here exists on a stock Linux/Mac/Windows install."""
+
     family_ui = '"Inter", "Segoe UI", "SF Pro Display", "Helvetica Neue", Arial, sans-serif'
     family_mono = '"JetBrains Mono", "Cascadia Code", "Consolas", "Menlo", monospace'
 
-    # Parsed fallback chains for QFont.setFamilies() — the family_ui /
-    # family_mono strings above are CSS-style (for QSS); QFont wants a
-    # plain list, so this is the single place that conversion happens
-    # rather than every widget hardcoding "Inter" or "JetBrains Mono"
-    # as a literal and quietly drifting out of sync with the QSS.
+
     _ui_chain = ["Inter", "Segoe UI", "SF Pro Display", "Helvetica Neue", "Arial"]
     _mono_chain = ["JetBrains Mono", "Cascadia Code", "Consolas", "Menlo", "monospace"]
 
@@ -137,13 +115,7 @@ class Typography:
         return f
 
 
-# ─────────────────────────────────────────────────────────────────
-#  QSS STYLESHEET
-#  Applied once, globally, at app startup (see main.py).
-#  Custom-painted widgets (waveform/spectrum/waterfall/needle) do their
-#  own thing in paintEvent and mostly ignore QSS — this covers every
-#  standard Qt widget: buttons, labels, checkboxes, scrollbars, etc.
-# ─────────────────────────────────────────────────────────────────
+
 def build_stylesheet() -> str:
     C = Colors
     T = Typography

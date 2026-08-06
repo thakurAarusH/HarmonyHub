@@ -1,11 +1,3 @@
-"""
-app/core/noise_reduction.py
-=============================
-Overlap-add spectral subtraction. Learns the noise floor during
-silence, subtracts it from every subsequent frame. Unchanged from the
-proven implementation.
-"""
-
 import numpy as np
 
 from app.config import SILENCE_RMS_THRESHOLD

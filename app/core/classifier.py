@@ -1,11 +1,5 @@
-"""
-app/core/classifier.py
-========================
-Rule-based sound classification: Silence / Speech / Clap / Music /
-Drums. Uses RMS, onset counting, crest factor, zero-crossing rate,
-spectral flatness, and spectral centroid — no training dataset, no ML
-model. Unchanged from the proven implementation.
-"""
+
+#Silence / Speech / Clap / Music / Drums. Uses RMS, onset counting, crest factor, zero-crossing rate, spectral flatness and spectral centroid no training dataset, no ML model.
 
 import numpy as np
 
@@ -17,8 +11,6 @@ class SoundClassifier:
         self.sr = sr
 
     def classify(self, window: np.ndarray):
-        """Returns (label, confidence). label='-' means the window was
-        too short to classify at all (not even silence)."""
         if len(window) < self.sr // 4:
             return "-", 0.0
 

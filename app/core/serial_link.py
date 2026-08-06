@@ -1,38 +1,3 @@
-"""
-app/core/serial_link.py
-==========================
-Bidirectional serial link to the ESP32. Pure Python — no Qt import
-anywhere in this file — so the engine is usable and testable
-independent of the UI framework. Runs its own read thread; delivers
-audio chunks via a plain callback (app/workers/audio_engine.py wraps
-that callback in a Qt signal for the UI side).
-
-PROTOCOL
---------
-ESP32 -> Python: one signed integer per line ("-1234\\n"), one audio
-sample each — matches firmware/harmony_hub_firmware.ino's
-`Serial.println(sample)` exactly.
-
-Python -> ESP32:
-    NOTE:A4                 current detected note
-    STATUS:CONNECTED        dashboard is running
-    STATUS:NOT_CONNECTED    dashboard closed / lost connection
-    REC:ON / REC:OFF        recording state
-    CLASS:Speech            current sound class
-    MODE:LIVE / MODE:TUNER / MODE:SONGID    which OLED layout to show
-    SONGID:SEARCHING                        fingerprinting in progress
-    SONGID:MATCH:<title>                    match found, scrolling title
-    SONGID:NOMATCH                          no match in the local library
-
-The first four command types match the currently-flashed firmware
-exactly. MODE: and SONGID: are new — safe to send today (the firmware's
-parser silently ignores prefixes it doesn't recognize) but won't
-change the OLED layout until the firmware gets a small, separate
-update to act on them. That's an explicit future step, not bundled
-silently into this file, so "keep everything that already works"
-stays true on the hardware side.
-"""
-
 import threading
 import time
 
@@ -43,9 +8,6 @@ from app.config import SERIAL_CHUNK_SAMPLES
 
 
 class SerialLink(threading.Thread):
-    """One background thread: opens the port, reads samples, writes
-    commands. All UI-facing state changes go through the on_samples /
-    on_connection_changed callbacks."""
 
     def __init__(self, port: str, baud: int, on_samples, on_connection_changed):
         super().__init__(daemon=True)
@@ -63,10 +25,10 @@ class SerialLink(threading.Thread):
         self._last_status_sent = ""
         self._last_mode_sent = ""
 
-        self.last_data_time = 0.0     # updated on every accepted chunk
-        self.samples_received = 0     # running total, for diagnostics/Settings page
+        self.last_data_time = 0.0     
+        self.samples_received = 0     
 
-    # ── outbound commands ───────────────────────────────────────
+    #outbound commands
     def send_command(self, cmd: str):
         if self.ser is not None and self.ser.is_open:
             try:
@@ -106,15 +68,11 @@ class SerialLink(threading.Thread):
         else:
             self.send_command(f"SONGID:{status}")
 
-    # ── lifecycle ────────────────────────────────────────────────
+    #lifecycle
     def stop(self):
         self._stop_flag.set()
 
     def is_data_flowing(self, timeout_s: float) -> bool:
-        """True if a sample chunk arrived within the last `timeout_s`
-        seconds. Lets the caller detect a silently-dead link (cable
-        unplugged but the OS hasn't closed the port yet) rather than
-        trusting a one-time 'connected' flag forever."""
         if self.last_data_time == 0.0:
             return False
         return (time.time() - self.last_data_time) < timeout_s
@@ -122,7 +80,7 @@ class SerialLink(threading.Thread):
     def run(self):
         try:
             self.ser = serial.Serial(self.port, self.baud, timeout=1)
-            time.sleep(1.5)   # let the ESP32 finish its boot/reset after DTR toggle
+            time.sleep(1.5)   
             self.connected = True
             self.on_connection_changed(True)
             self.send_status(True)
@@ -147,7 +105,7 @@ class SerialLink(threading.Thread):
             try:
                 val = int(line)
             except ValueError:
-                continue   # skip boot messages / garbage lines
+                continue   
 
             clamped = max(-32768, min(32767, val))
             acc.append(clamped)

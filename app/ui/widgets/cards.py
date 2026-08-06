@@ -1,15 +1,4 @@
-"""
-app/ui/widgets/cards.py
-=========================
-Card: the rounded, softly-shadowed container everything else sits
-inside. Elevates smoothly on hover — one of the concrete asks from the
-brief ("cards elevate on hover").
 
-StatTile: label + a big animated numeric readout + optional unit. Used
-for Peak Frequency, Noise Floor, CPU%, Frame Rate, Latency, etc. The
-number interpolates smoothly when it changes rather than jumping —
-"nothing should instantly appear or disappear."
-"""
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QPropertyAnimation, QEasingCurve, pyqtProperty
@@ -18,8 +7,7 @@ from app.ui.theme import Colors, Spacing, Radius, Typography
 
 
 class Card(QtWidgets.QWidget):
-    """Rounded container with a soft shadow that grows on hover. Use
-    `.content_layout()` to get a QVBoxLayout to add children to."""
+
 
     def __init__(self, parent=None, padding: int = Spacing.md, hoverable: bool = True):
         super().__init__(parent)
@@ -55,8 +43,7 @@ class Card(QtWidgets.QWidget):
     elevation = pyqtProperty(float, getElevation, setElevation)
 
     def set_hovered(self, hovered: bool):
-        """Exposed so a parent list/grid can force-hover a card
-        programmatically (e.g. keyboard focus), not just mouse enter."""
+
         self._animate_elevation(1.0 if hovered else 0.0)
 
     def enterEvent(self, event):
@@ -100,9 +87,6 @@ class Card(QtWidgets.QWidget):
 
 
 class StatTile(QtWidgets.QWidget):
-    """One labeled metric with a smoothly-animated numeric readout.
-    set_value() interpolates by default; pass animate=False for the
-    very first value on load (nothing to animate *from* yet)."""
 
     def __init__(self, label: str, unit: str = "", decimals: int = 1,
                  accent: str = None, parent=None):
@@ -130,11 +114,7 @@ class StatTile(QtWidgets.QWidget):
     displayValue = pyqtProperty(float, getDisplayValue, setDisplayValue)
 
     def set_value(self, value: float, animate: bool = True):
-        # QPropertyAnimation doesn't reliably accept numpy scalar types
-        # (e.g. numpy.float64 from a DSP computation) as an end value --
-        # it can silently fail to register, logging "starting an
-        # animation without end value" instead of raising. Cheap enough
-        # to always cast defensively at this boundary.
+
         value = float(value)
         self._value = value
         if animate:

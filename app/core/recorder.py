@@ -1,12 +1,3 @@
-"""
-app/core/recorder.py
-======================
-WAV recording. Call start(), feed int16 chunks via write() (safe to
-call unconditionally — it's a no-op when not recording), call stop()
-to finalize and save. Files are numbered *and* timestamped so nothing
-gets silently overwritten and sessions stay sortable.
-"""
-
 import os
 import re
 import time
@@ -50,9 +41,6 @@ class Recorder:
             self._buffer.append(chunk.astype(np.int16).copy())
 
     def stop(self) -> str:
-        """Finalizes and saves. Returns the saved file path, or ''
-        if nothing was captured (e.g. stop() called immediately after
-        start() with no audio in between)."""
         if not self._recording:
             return ""
         self._recording = False

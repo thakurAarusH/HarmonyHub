@@ -1,11 +1,3 @@
-"""
-app/core/session_logger.py
-=============================
-CSV session logger. Writes one row per note/sound-class *change*, not
-per frame, so a real session produces a readable timeline instead of
-thousands of duplicate rows.
-"""
-
 import os
 import csv
 from datetime import datetime

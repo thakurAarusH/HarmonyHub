@@ -1,18 +1,3 @@
-"""
-app/ui/icons.py
-================
-A small stroke-based icon set (Feather/Lucide-style: clean, geometric,
-consistent stroke width) drawn procedurally with QPainter. No .svg or
-.png assets to manage — every icon recolors instantly to match the theme
-and scales to any size without blur.
-
-Usage:
-    icon = Icons.paint(painter, "tuner", rect, color, stroke_width=1.8)
-
-or, to get a QIcon for use in standard Qt widgets:
-    qicon = Icons.as_qicon("settings", size=24, color=Colors.text_primary)
-"""
-
 from PyQt5 import QtCore, QtGui
 from PyQt5.QtCore import QRectF, QPointF
 
@@ -28,10 +13,7 @@ def _pen(color, width):
 
 
 class Icons:
-    """Each _draw_* method draws into a square, centered coordinate
-    space of roughly -12..12 (a 24x24 viewbox, Feather-icon convention),
-    which get() then scales/translates to fit the requested rect."""
-
+    
     @staticmethod
     def names():
         return list(_DRAWERS.keys())
@@ -64,11 +46,11 @@ class Icons:
         return QtGui.QIcon(pixmap)
 
 
-# ─────────────────────────────────────────────────────────────────
-#  Icon drawers — each draws in a -12..12 viewbox, origin centered
-# ─────────────────────────────────────────────────────────────────
 
-def _activity(p):  # Live Workspace — waveform / pulse
+#  Icon drawers
+
+
+def _activity(p):  #live workspace
     path = QtGui.QPainterPath()
     path.moveTo(-10, 2)
     path.lineTo(-5, 2)
@@ -79,7 +61,7 @@ def _activity(p):  # Live Workspace — waveform / pulse
     p.drawPath(path)
 
 
-def _tuner(p):  # Instrument Tuner — dial with needle
+def _tuner(p):  #instrument Tuner
     p.drawArc(QRectF(-9, -9, 18, 18), 30 * 16, 120 * 16)
     p.drawLine(QPointF(0, 6), QPointF(3, -6))
     p.drawEllipse(QPointF(0, 6), 1.4, 1.4)
@@ -92,20 +74,20 @@ def _tuner(p):  # Instrument Tuner — dial with needle
         p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 
 
-def _disc(p):  # Song Identifier — vinyl record
+def _disc(p):  # song kdentifier
     p.drawEllipse(QPointF(0, 0), 9, 9)
     p.drawEllipse(QPointF(0, 0), 2.4, 2.4)
     p.drawEllipse(QPointF(0, 0), 0.9, 0.9)
 
 
-def _list(p):  # Recordings — list
+def _list(p):  #recordings
     for y in (-6, 0, 6):
         p.drawLine(QPointF(-8, y), QPointF(8, y))
     for y in (-6, 0, 6):
         p.drawEllipse(QPointF(-8, y), 0.1, 0.1)
 
 
-def _settings(p):  # gear
+def _settings(p): 
     import math
     cx, cy, r_in, r_out = 0, 0, 4.6, 9.4
     path = QtGui.QPainterPath()
@@ -123,7 +105,7 @@ def _settings(p):  # gear
     p.drawEllipse(QPointF(cx, cy), r_in, r_in)
 
 
-def _info(p):  # About — info circle
+def _info(p):  #about
     p.drawEllipse(QPointF(0, 0), 9, 9)
     p.drawLine(QPointF(0, -1), QPointF(0, 5))
     dot = QtGui.QPainterPath()
@@ -251,15 +233,15 @@ def _x_mark(p):
     p.drawLine(QPointF(6, -6), QPointF(-6, 6))
 
 
-def _minimize_glyph(p):  # title bar minimize — single line
+def _minimize_glyph(p):  
     p.drawLine(QPointF(-5, 0), QPointF(5, 0))
 
 
-def _maximize_glyph(p):  # title bar maximize — square outline
+def _maximize_glyph(p):  
     p.drawRect(QRectF(-5, -5, 10, 10))
 
 
-def _restore_glyph(p):  # title bar restore (un-maximize) — overlapping squares
+def _restore_glyph(p):  
     p.drawRect(QRectF(-5, -3, 8, 8))
     p.drawLine(QPointF(-3, -5), QPointF(5, -5))
     p.drawLine(QPointF(5, -5), QPointF(5, 3))

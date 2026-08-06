@@ -1,15 +1,3 @@
-"""
-app/ui/widgets/waveform_view.py
-==================================
-Continuously-scrolling oscilloscope-style waveform. Renders a min/max
-envelope per pixel column rather than every sample point — this is how
-real oscilloscope and DAW displays work, and it means render cost is
-bounded by widget WIDTH IN PIXELS, not by how many seconds of audio are
-buffered. A ring buffer means "continuously scrolling" comes for free:
-we always render whatever the buffer currently holds, and new samples
-naturally push old ones out.
-"""
-
 import collections
 import time
 
@@ -19,10 +7,7 @@ from PyQt5.QtCore import Qt
 
 from app.ui.theme import Colors
 
-# Full-scale int16 sine RMS = amplitude / sqrt(2) -- verified empirically
-# against amplitude/sqrt(2) exactly. This is the 0 dBFS reference for
-# current_level_db, independent from SpectrumView's own dBFS reference
-# (which calibrates FFT bin magnitude, a different quantity).
+
 _FULL_SCALE_RMS = 32767.0 / np.sqrt(2.0)
 
 
@@ -33,8 +18,7 @@ class WaveformView(QtWidgets.QWidget):
         self.sample_rate = sample_rate
         self.capacity = max(2, int(window_seconds * sample_rate))
 
-        # The buffer + its scratch un-wrap target are allocated once and
-        # reused for the widget's entire lifetime — no per-frame allocation.
+
         self._buffer = np.zeros(self.capacity, dtype=np.float32)
         self._scratch = np.zeros(self.capacity, dtype=np.float32)
         self._write_pos = 0
@@ -44,8 +28,7 @@ class WaveformView(QtWidgets.QWidget):
         self._paint_timestamps = collections.deque(maxlen=30)
 
         self.setMinimumHeight(70)
-        # We paint every pixel ourselves every frame -- tell Qt not to
-        # waste time clearing the background first.
+
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
         self.setAttribute(Qt.WA_NoSystemBackground, True)
 
@@ -53,7 +36,7 @@ class WaveformView(QtWidgets.QWidget):
         self._timer.timeout.connect(self.update)
         self._timer.start(int(1000 / fps))
 
-    # ── data ingestion — cheap, called whenever audio arrives ────
+    #data ingestion-cheap, called whenever audio arrives
     def append_samples(self, chunk: np.ndarray):
         n = len(chunk)
         if n == 0:
@@ -80,10 +63,7 @@ class WaveformView(QtWidgets.QWidget):
         self._filled = min(self.capacity, self._filled + n)
 
     def latest_samples(self, n: int) -> np.ndarray:
-        """Last n samples in chronological order, for other widgets
-        (SpectrumView, WaterfallView) that need the same buffered audio
-        without maintaining a second, duplicate ring buffer. Returns
-        fewer than n if the buffer doesn't hold that much yet."""
+
         ordered = self._ordered_view()
         if len(ordered) <= n:
             return ordered
@@ -91,16 +71,12 @@ class WaveformView(QtWidgets.QWidget):
 
     @property
     def current_level_db(self) -> float:
-        """RMS signal level in dBFS, of the most recently appended chunk.
-        0 dBFS reference is a full-scale int16 sine's RMS
-        (amplitude/sqrt(2)), verified empirically against the analytic
-        formula in this module's tests."""
+
         return self._current_level_db
 
     @property
     def measured_fps(self) -> float:
-        """Actual achieved paint rate over the last ~30 frames -- a real
-        oscilloscope shows its own refresh rate; so does this."""
+
         if len(self._paint_timestamps) < 2:
             return 0.0
         span = self._paint_timestamps[-1] - self._paint_timestamps[0]
@@ -114,9 +90,7 @@ class WaveformView(QtWidgets.QWidget):
         self._filled = 0
 
     def _ordered_view(self) -> np.ndarray:
-        """Buffer contents in chronological order (oldest first),
-        reusing the scratch array when un-wrapping is needed — no
-        allocation on the hot path."""
+
         if self._filled < self.capacity:
             return self._buffer[:self._filled]
         n_tail = self.capacity - self._write_pos
@@ -124,7 +98,7 @@ class WaveformView(QtWidgets.QWidget):
         self._scratch[n_tail:] = self._buffer[:self._write_pos]
         return self._scratch
 
-    # ── rendering ────────────────────────────────────────────────
+    #rendering
     def paintEvent(self, event):
         self._paint_timestamps.append(time.perf_counter())
 
@@ -154,9 +128,7 @@ class WaveformView(QtWidgets.QWidget):
 
     @staticmethod
     def _envelope(data: np.ndarray, n_cols: int):
-        """Vectorized per-pixel-column min/max. Falls back to simple
-        interpolation when there isn't yet enough data to fill every
-        column (early after startup, before the ring buffer is full)."""
+
         if len(data) >= n_cols:
             usable_len = (len(data) // n_cols) * n_cols
             if usable_len >= n_cols:
@@ -169,6 +141,4 @@ class WaveformView(QtWidgets.QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        # Nothing buffer-side to resize -- envelope columns are recomputed
-        # from self.width() every paint, so a new width just changes
-        # n_cols on the next frame with no special-casing needed.
+
