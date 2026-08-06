@@ -57,8 +57,16 @@ REFERENCE_PITCH_HZ = 440.0   # A4 — standard concert pitch, adjustable in Sett
 #  Song identifier (local fingerprint matcher)
 # ─────────────────────────────────────────────────────────────────
 FINGERPRINT_SAMPLE_RATE = SAMPLE_RATE
-FINGERPRINT_WINDOW_S = 8.0            # seconds of audio needed to attempt a match
-FINGERPRINT_MIN_SCORE = 6              # minimum matching peak-pairs to call it a match
+FINGERPRINT_WINDOW_S = 8.0             # seconds of audio needed to attempt a match
+# Calibrated empirically: 20 trials of unrelated random noise scored 0
+# every time; even a heavily degraded 2-second real match (SNR ~4dB)
+# scored 367+. 15 leaves a huge margin above the false-positive floor
+# while still well below realistic weak matches.
+FINGERPRINT_MIN_SCORE = 15
+FINGERPRINT_FFT_WINDOW = 1024
+FINGERPRINT_FFT_HOP = 512
+FINGERPRINT_FAN_OUT = 5
+FINGERPRINT_MAX_PAIR_DELTA_S = 2.0
 
 # ─────────────────────────────────────────────────────────────────
 #  App metadata (shown in the About page)

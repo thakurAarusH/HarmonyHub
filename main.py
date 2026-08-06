@@ -1,26 +1,3 @@
-"""
-main.py
-========
-Entry point.
-
-BOOT SEQUENCE:
-The splash screen runs its own fixed animated sequence (see
-app/ui/splash_screen.py) while real initialization — constructing the
-audio engine, attempting the serial connection, building the main
-window and wiring in whichever tool pages exist — happens in parallel
-on the same (GUI) thread but without blocking paint events, since none
-of that construction work does blocking I/O itself (the serial port is
-opened inside its own background thread, same as the original
-dashboard). The main window is only shown once BOTH the splash's
-animated sequence and real init have finished, whichever comes last.
-
-RUN:
-    python main.py [--port /dev/ttyUSB0] [--baud 921600]
-
-If --port is omitted, the app starts in a disconnected state and you
-can still explore every tool's UI — Settings lets you connect later.
-"""
-
 import sys
 import argparse
 
@@ -47,12 +24,10 @@ def _parse_args():
 
 def _wire_pages(window: MainWindow, app_state: AppState):
     """
-    The single place that knows about all six tool pages. As each page
-    module is added in later development steps, one import + one
-    register_page() call gets added here — nothing existing is
-    rewritten. Guarded with try/except ImportError so the app runs with
-    honest "coming soon" placeholders for any tool not yet built, rather
-    than crashing on a missing module.
+    The single place that knows about all six tool pages. Guarded with
+    try/except ImportError so the app runs with honest "coming soon"
+    placeholders for any tool not yet built, rather than crashing on a
+    missing module.
 
     Every page receives the same `app_state` (an AppState instance, never
     None) rather than a raw engine — engine connectivity is just one of
@@ -130,7 +105,13 @@ def main():
 
     def boot():
         app_state = _build_app_state(args)
-        boot_state["app_state"] = app_state   # kept alive on boot_state; see note below
+        boot_state["app_state"] = app_state   # kept alive on boot_state for the lifetime of the app
+
+        # THE FIX: fires before Qt/Python start tearing anything down,
+        # no matter how the app is closed. disconnect_engine() joins the
+        # serial background thread before returning, so it can never
+        # call back into a half-destroyed AudioEngine during teardown.
+        app.aboutToQuit.connect(app_state.disconnect_engine)
 
         window = MainWindow()
         _wire_pages(window, app_state)

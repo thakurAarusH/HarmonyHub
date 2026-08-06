@@ -181,23 +181,8 @@ class TitleBar(QtWidgets.QWidget):
 #  Animated page stack — fades the incoming page in
 # ─────────────────────────────────────────────────────────────────
 class AnimatedStack(QtWidgets.QStackedWidget):
-    def setCurrentIndexAnimated(self, index: int):
-        if index == self.currentIndex():
-            return
+    def setCurrentIndexAnimated(self, index):
         self.setCurrentIndex(index)
-        widget = self.currentWidget()
-        if widget is None:
-            return
-        effect = QtWidgets.QGraphicsOpacityEffect(widget)
-        widget.setGraphicsEffect(effect)
-        anim = QPropertyAnimation(effect, b"opacity", widget)
-        anim.setDuration(220)
-        anim.setStartValue(0.0)
-        anim.setEndValue(1.0)
-        anim.setEasingCurve(QEasingCurve.OutCubic)
-        # Keep a reference so it isn't garbage-collected mid-flight
-        widget._fade_anim = anim
-        anim.start()
 
 
 # ─────────────────────────────────────────────────────────────────
