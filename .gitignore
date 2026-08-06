@@ -1,62 +1,33 @@
-# =========================
 # Python
-# =========================
 __pycache__/
 *.py[cod]
-*.pyo
+*.so
 
-# =========================
 # Virtual environments
-# =========================
 .venv/
 venv/
 env/
 
-# =========================
-# VS Code
-# =========================
+# IDEs
 .vscode/
-
-# =========================
-# JetBrains IDEs
-# =========================
 .idea/
 
-# =========================
-# macOS
-# =========================
-.DS_Store
+# Logs
+logs/
+*.log
+crash.log
 
-# =========================
-# Windows
-# =========================
+# Recordings
+recordings/*.wav
+recordings/*.csv
+
+# Python cache
+.pytest_cache/
+.mypy_cache/
+
+# OS files
+.DS_Store
 Thumbs.db
 
-# =========================
-# Runtime Logs
-# =========================
-logs/*.csv
-
-# =========================
-# Generated recordings
-# =========================
-recordings/*.wav
-recordings/_fingerprints/
-
-# =========================
-# Python build artifacts
-# =========================
-build/
-dist/
-*.egg-info/
-
-# =========================
-# Testing
-# =========================
-.pytest_cache/
-.coverage
-
-# =========================
-# Misc
-# =========================
-*.log
+# Core dumps
+core.*
