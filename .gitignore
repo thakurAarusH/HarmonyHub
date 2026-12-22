@@ -12,16 +12,15 @@ env/
 .vscode/
 .idea/
 
-# Logs
+# Runtime data (created by the app)
 logs/
+recordings/
 *.log
-crash.log
 
-# Recordings
-recordings/*.wav
-recordings/*.csv
+# Arduino build output
+firmware/**/build/
 
-# Python cache
+# Tool caches
 .pytest_cache/
 .mypy_cache/
 
