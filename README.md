@@ -16,9 +16,9 @@ It was built next to a little music synthesizer (more on that [below](#the-synth
 
 - [What the app does](#what-the-app-does)
 - [The synth](#the-synth)
-- [What you need to buy](#what-you-need-to-buy)
+- [What you need for the listener](#what-you-need-for-the-listener)
 - [Wiring](#wiring)
-- [Get it working in one day](#get-it-working-in-one-day)
+- [Setting it up](#setting-it-up)
 - [Things to try once it works](#things-to-try-once-it-works)
 - [Ideas for the next batch](#ideas-for-the-next-batch)
 - [How the code is laid out](#how-the-code-is-laid-out)
@@ -95,57 +95,35 @@ The board has room for 8 knobs, but the code only uses these five. The other kno
 
 ### Synth code
 
-There are two versions in [`synth/`](synth):
+The synth board comes ready to use, with its code already on it. You only need this section if you want to reflash it or change what it does.
 
-- [`synth/octave_only/octave_only.ino`](synth/octave_only/octave_only.ino) is the first version: 8 buttons and only the octave knob. Start here if you're building it for the first time.
-- [`synth/harmony_synth/harmony_synth.ino`](synth/harmony_synth/harmony_synth.ino) is the full version with all five knobs. It also prints the frequency it's playing to the Serial Monitor (9600 baud), which is handy for checking against HarmonyHub.
+The code is in [`synth/`](synth):
 
-To upload: open the `.ino` in Arduino IDE, choose **Tools → Board → Arduino Nano**, pick the port, and upload. If it fails with a "not in sync" error, choose **Tools → Processor → ATmega328P (Old Bootloader)**. Most cheap Nano clones need this.
+- [`synth/harmony_synth/harmony_synth.ino`](synth/harmony_synth/harmony_synth.ino) is the code on the board: 8 buttons and all five knobs. It also prints the frequency it's playing to the Serial Monitor (9600 baud), which is handy for checking against HarmonyHub.
+- [`synth/octave_only/octave_only.ino`](synth/octave_only/octave_only.ino) is the first, simpler version, with only the octave knob. It's kept as a small example to read first.
 
-### No PCB? Build it on a breadboard
-
-The PCB just makes it neat. The same circuit on a breadboard:
-
-- **Buttons:** one leg to the pin (D2 to D9), the other leg to GND. No resistor needed: the code turns on the Nano's built-in pull-ups.
-- **Knobs:** each pot has 3 legs. Outer legs go to 5V and GND, and the middle leg goes to A0, A1, A2, A3 or A4.
-- **Sound, simplest way:** a passive piezo buzzer from D10 to GND, with a 100 Ω resistor in series.
-- **Sound, louder (what the PCB uses):** D10 to the amp's input +, GND to input −, 5V and GND to the amp's power pins, and the speaker on the amp's output.
+To upload: install "Arduino AVR Boards" in the Boards Manager, open the `.ino` in Arduino IDE, choose **Tools → Board → Arduino Nano**, pick the port, and upload. If it fails with a "not in sync" error, choose **Tools → Processor → ATmega328P (Old Bootloader)**. Most Nano clones need this.
 
 ---
 
-## What you need to buy
+## What you need for the listener
 
-These are the exact parts used here. All of them are easy to find in electronics shops and online.
-
-### For HarmonyHub (the listener)
+The synth is handed over as it is. The listener is what you build. These are the exact parts used here:
 
 | Part | Exact model | Qty | Notes |
 |------|-------------|-----|-------|
 | Microcontroller | **ESP32 DevKit V1**, 30-pin, ESP-WROOM-32 module | 1 | The black board in the photo. CP2102 or CH340 USB chip both work. |
 | Microphone | **INMP441** I2S MEMS mic module | 1 | The small round board with 6 pins. It's a digital mic, so no extra amplifier is needed. |
-| Screen (optional) | **0.96" SSD1306 OLED, 128×64, I2C**, 4 pins | 1 | Pins are GND VCC SCL SDA. The app works without it. |
+| Screen | **0.96" SSD1306 OLED, 128×64, I2C**, 4 pins | 1 | Pins are GND VCC SCL SDA. The app works without it. |
 | Breadboard | Half size, 400 points | 1 | |
 | Jumper wires | Male-to-male | ~12 | Keep the mic wires short, under 15 cm. |
 | USB cable | Micro-USB **data** cable | 1 | Many cables only charge. That's the most common reason "nothing shows up". |
 | Laptop | Linux, Windows or macOS with Python 3.10 to 3.12 | 1 | |
 
-### For the synth (the player)
-
-| Part | Exact model | Qty | Notes |
-|------|-------------|-----|-------|
-| Microcontroller | **Arduino Nano** (ATmega328P, mini-USB) | 1 | Clones with the CH340 chip are fine. |
-| Buttons | 6×6 mm tactile push buttons | 8 | |
-| Knobs | Trimmer potentiometers, 10 kΩ ("103") | 5 to 8 | The PCB has a mix of 10 kΩ and 5 kΩ. Any value from 5k to 100k works. |
-| Amplifier | Small mono class-D amp board (PAM8302 type) | 1 | The purple board. Or skip it and use a piezo buzzer. |
-| Speaker | 8 Ω, 1 to 2 W, small rectangular | 1 | |
-| Terminal | 2-pin screw terminal | 1 | For the speaker wires. |
-| Board | The custom PCB, or a breadboard | 1 | See [No PCB?](#no-pcb-build-it-on-a-breadboard) above. |
-| USB cable | Mini-USB data cable | 1 | |
-
 ### Software (all free)
 
 - [Arduino IDE 2](https://www.arduino.cc/en/software)
-- In Arduino IDE, **Boards Manager**: "esp32 by Espressif Systems", version **2.0.17** (for the ESP32) and "Arduino AVR Boards" (for the Nano)
+- In Arduino IDE, **Boards Manager**: "esp32 by Espressif Systems", version **2.0.17**
 - In Arduino IDE, **Library Manager**: **Adafruit SSD1306** and **Adafruit GFX Library**
 - Python 3.10 to 3.12 and Git
 
@@ -177,21 +155,19 @@ The full guide, with a troubleshooting table, is in [docs/HARDWARE.md](docs/HARD
 
 ---
 
-## Get it working in one day
+## Setting it up
 
-You can go from a bag of parts to playing with it in one day. Here's a plan.
-
-### Morning: build the listener (about 2 hours)
+### 1. Wire and flash the ESP32
 
 1. Put the ESP32 across the middle of the breadboard so each side has free holes.
-2. Wire the mic and OLED exactly as in [Wiring](#wiring). Check every wire against the table twice. Most problems are one wrong wire.
+2. Wire the mic and OLED exactly as in [Wiring](#wiring). Check every wire against the table twice. Most problems come down to one wrong wire.
 3. Install Arduino IDE, the esp32 board package (2.0.17) and the two Adafruit libraries.
 4. Open `firmware/harmony_hub_firmware/harmony_hub_firmware.ino`. Choose **Tools → Board → ESP32 Dev Module** and your port, then click Upload. If it hangs at "Connecting...", hold the **BOOT** button on the board until it starts writing.
 5. The OLED should say **HarmonyHub** and then **Waiting for app**. If it does, the board is good.
 
-### Midday: run the app (about 30 minutes)
+### 2. Run the app
 
-Close the Arduino Serial Monitor first (it blocks the port). Then:
+Close the Arduino Serial Monitor first, because it blocks the port. Then:
 
 **Linux / macOS**
 ```bash
@@ -214,23 +190,17 @@ The first run takes a minute to install things. After that the window opens and 
 
 If something's wrong, open **Settings → Connection details**. It tells you what it sees: which port, whether audio is arriving, and whether the mic is sending anything at all. On Linux, if you get "permission denied", run `sudo usermod -aG dialout $USER` and log out and back in.
 
-No hardware yet? `./run.sh --demo` (or `python main.py --demo`) runs everything with a test sound.
+No hardware yet? `./run.sh --demo` (or `python main.py --demo`) runs everything with a built-in test sound.
 
-### Afternoon: build the synth (about 2 hours)
+### 3. Add the synth
 
-1. Build it on the PCB or a breadboard (see [The synth](#the-synth)).
-2. Upload `synth/octave_only/octave_only.ino` first and check every button plays a note.
-3. Then upload `synth/harmony_synth/harmony_synth.ino` and try each knob.
-
-### Evening: play
-
-Put the synth next to the mic and work through the list below.
+Power the synth from any USB port or phone charger, and put its speaker about 20 to 30 cm from the mic. Open the **Tuner** page and press a button. You should see the note straight away.
 
 ---
 
 ## Things to try once it works
 
-- **Is the synth in tune?** Open the Tuner, put the bend knob (A1) in the middle and play Dha. It should read A4, 440 Hz. How close is it? The Nano's `tone()` can only make certain frequencies, so it won't be perfect. Find out how far off each note is.
+- **Is the synth in tune?** Open the Tuner, put the bend knob (A1) in the middle and play Dha. It should read A4, 440 Hz. How close is it? The Nano's `tone()` can't make every frequency exactly, so it won't be perfect. Find out how far off each note is.
 - **Watch the bend.** Hold a note and slowly turn A1. Watch the needle move in cents.
 - **See the harmonics.** On the Live screen, play one note and look at the spectrum. A square wave has peaks at 1×, 3×, 5×, 7× the note frequency. Now whistle the same note. Whistling is almost a pure sine, so you'll see mostly one peak.
 - **Octaves.** Play Sa with A0 on low, middle and high. The frequency should halve and double exactly.
@@ -243,31 +213,94 @@ Put the synth next to the mic and work through the list below.
 
 ## Ideas for the next batch
 
-HarmonyHub works, but there's a lot more it could do. If you're picking this up, here are some ideas, roughly from easiest to hardest, with a hint for where to start.
+These are real projects, each big enough for a semester. Each one teaches you something you'll use well beyond this project. You get a working system to start from, and a synth that can play known notes on demand, which most people learning audio never have.
 
-1. **Sargam mode in the tuner.** Show Sa Re Ga instead of C D E, relative to a Sa you choose. Note names come from `app/core/notes.py`, so start there and add a setting for which note is Sa.
+**Start with idea 1.** It gives you a way to measure HarmonyHub, and every other idea is only worth something if you can show with numbers that it works.
 
-2. **Use the spare synth knobs.** Three knobs aren't used yet. Ideas: volume, a vibrato that gently wobbles the pitch, or an arpeggiator that plays notes up and down automatically. Read them with `analogRead()` like the others in `harmony_synth.ino`.
+### 1. Measure HarmonyHub like an engineer
 
-3. **Let the synth and HarmonyHub talk.** The synth already prints its frequency over USB. Make the app read the synth's serial port too, and show "synth played X, mic heard Y". That gives you an automatic tuning check, and the start of an ear-training game: the synth plays a note, you sing it back, and the app scores you.
+The synth knows exactly what it played: it prints every frequency over USB. Read that and the app's output at the same time, and you have a free, perfectly labelled test set. Use it to measure:
+- pitch error in cents for every note;
+- how often the pitch jumps by a whole octave by mistake;
+- the delay from key press to the note showing on screen;
+- how all of these get worse with distance, volume and background noise.
 
-4. **Nicer synth sound.** `tone()` can only make buzzy square waves, one at a time. The [Mozzi](https://sensorium.github.io/Mozzi/) library for Arduino can make sine, saw and other waves, play chords, and shape notes so they fade in and out. Compare the new sounds on HarmonyHub's spectrum.
+Plot it, write it up, and find the weak spots.
 
-5. **Beat and BPM detection.** Find the moments where the volume jumps (onsets), then find how regularly they repeat. The classifier in `app/core/classifier.py` already finds onsets, so build on that.
+*You'll learn:* how to design an experiment, which metrics matter, and how to tell "it seems to work" from "it works 97% of the time above 20 dB SNR".
 
-6. **Chord detection.** Add up the spectrum's energy for each of the 12 notes (this is called a chroma vector), then compare it to patterns for major and minor chords. Add it as a new card on the Live page.
+### 2. Turn sound into sheet music
 
-7. **A real ML sound classifier.** The current one uses hand-made rules. Record lots of short clips of each sound type with the Recorder, train a small model (scikit-learn is enough), and swap it in behind the same `classify()` function.
+Right now HarmonyHub knows the pitch at each moment, but not where notes start and end. Write a transcriber that splits the pitch track into notes, each with a start, an end and a pitch, and saves them as a MIDI file (the `mido` library makes this easy). Then score it against the synth's ground truth from idea 1, using note-level precision and recall. The `mir_eval` library does this the standard way.
 
-8. **Wireless.** The ESP32 has Wi-Fi. Send the audio frames over UDP instead of USB, and write a `WifiSource` in Python that works like `app/core/serial_link.py`. Look at `app/core/demo_source.py` to see how small a source can be. Then the board can run from a power bank anywhere in the room.
+*You'll learn:* onset detection, segmentation, smoothing noisy signals (median filters, then HMMs), and how music research is actually evaluated.
 
-9. **A standalone tuner.** Run the pitch detection on the ESP32 itself and show the needle only on the OLED. Add a battery and a 3D-printed case, and you have a pocket tuner. The Python version in `app/core/pitch.py` (YIN) is the algorithm to port.
+### 3. Put a neural network on the ESP32
 
-10. **A proper PCB for HarmonyHub.** The synth has one; the listener is still on a breadboard. Design one in KiCad with the ESP32, mic and OLED. It's a good first PCB, because the wiring is already known to work.
+Replace the rule-based sound classifier with a small neural network that runs on the ESP32 itself:
+1. Collect a dataset with the Recorder: claps, speech, the synth, silence, whatever you like.
+2. Turn each clip into a log-mel spectrogram.
+3. Train a tiny CNN in TensorFlow.
+4. Quantize it to 8-bit and run it with TensorFlow Lite Micro. Edge Impulse is an easier way in for your first try.
 
-11. **LED visualizer.** Add a WS2812 LED strip to the ESP32 and make it light up with the spectrum or the note being played.
+Report accuracy (with a confusion matrix), RAM use and how long one prediction takes on the chip. Compare it against the current classifier in `app/core/classifier.py`.
 
-Whatever you build, keep the [Demo mode](#get-it-working-in-one-day) working, so people without hardware can still try it.
+*You'll learn:* the whole ML pipeline from raw data to a deployed model, and what changes when your model has to fit in 300 KB.
+
+### 4. Find where a sound is coming from
+
+Add a second INMP441 to the same data line, with its L/R pin on 3V3 instead of GND. The firmware already reads both I2S slots (it uses this to find the mic automatically). Change it to send both channels. A sound from the side reaches one mic slightly before the other; measure that delay with cross-correlation (GCC-PHAT is the robust version). Then convert it to an angle: `angle = asin(speed_of_sound × delay / mic_spacing)`.
+
+At 16 kHz, one sample is 2.1 cm of sound travel, so you'll have to think hard about mic spacing and sub-sample interpolation.
+
+*You'll learn:* cross-correlation, the real limits of sampling, and the basics of microphone arrays (the same idea used in smart speakers and sonar).
+
+### 5. Give the synth a real sound engine
+
+The synth uses `tone()`, which can only make square waves. Write your own oscillator instead:
+- a timer interrupt that steps through a wavetable (this is called DDS), with fast PWM on D10 as the output;
+- sine, triangle and sawtooth waves;
+- an ADSR envelope, so notes fade in and out;
+- two notes at once.
+
+Then use HarmonyHub to check the theory. A sawtooth's harmonics should fall as 1/n, a square wave should only have odd harmonics, and high notes should show aliasing. Prove each one on the spectrum.
+
+*You'll learn:* interrupts, fixed-point maths, and the sampling theorem as something you can hear and see, not just a formula.
+
+### 6. Analyse Indian classical music
+
+The synth already speaks in sargam. Go further:
+- Detect the tonic (Sa) of a recording automatically.
+- Plot the pitch contour to see meend and gamak (the slides and ornaments).
+- Build pitch histograms folded into one octave, and check whether singers use just intonation or equal temperament.
+- Once that works, try identifying ragas using the open [Saraga](https://mtg.github.io/saraga/) dataset of Hindustani and Carnatic recordings.
+
+*You'll learn:* how to read and reproduce research papers in music information retrieval. This is an active research area, and a good one for a research intern.
+
+### 7. Move the signal processing onto the ESP32
+
+Port the pitch detector (`app/core/pitch.py`, the YIN algorithm) and the FFT to the ESP32 using Espressif's ESP-DSP library. You have a hard budget: a new block arrives every 16 ms, so everything has to finish in time. Try float versus fixed-point, split work across the two cores, count cycles, and check that the results match the Python version. At the end, the OLED becomes a standalone tuner that needs no laptop.
+
+*You'll learn:* real-time embedded programming, profiling, and optimisation where every millisecond is measured.
+
+### 8. Make the synth tune itself
+
+Close the loop. HarmonyHub measures each synth note, works out how many cents off it is, and sends a correction back to the Nano over USB. The Nano stores the corrections in EEPROM and applies them. You'll find there's a limit: `tone()` can only produce frequencies its timer can divide down to. Explain that limit with maths, then get past it using the oscillator from idea 5.
+
+*You'll learn:* feedback control, quantisation error, and designing a protocol between two devices.
+
+### 9. Stream over Wi-Fi, properly
+
+Send the audio over UDP instead of USB. Doing it well is the hard part:
+- sequence numbers to detect lost packets;
+- a jitter buffer to smooth out uneven arrival times;
+- a way to hide the gaps when packets do get lost.
+
+Measure latency and jitter and compare them with USB. On the app side, write a source that behaves like `app/core/serial_link.py`; `app/core/demo_source.py` shows how small a source can be.
+
+*You'll learn:* real-time networking, the reason video calls stutter, and the trade-off between delay and reliability.
+
+Whatever you build, keep demo mode (`--demo`) working, so anyone can try the app without hardware.
 
 ---
 
@@ -308,7 +341,7 @@ The ESP32 records at 16 kHz and sends 8000 samples a second in small binary pack
 
 ## Who made this
 
-HarmonyHub was built by **AarusH Thakur** as part of his **ELC activity internship at Thapar Institute of Engineering and Technology (Thapar University), Patiala**.
+HarmonyHub was built by **AarusH Thakur** as part of a **research internship at Thapar Institute of Engineering and Technology, Patiala**.
 
 During the same internship he also built the synth above. HarmonyHub was made to go with it, to capture the sound it makes and analyze it properly: is it in tune, what does the wave look like, and what's happening in the spectrum.
 
