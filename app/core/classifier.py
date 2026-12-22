@@ -1,4 +1,3 @@
-
 #Silence / Speech / Clap / Music / Drums. Uses RMS, onset counting, crest factor, zero-crossing rate, spectral flatness and spectral centroid no training dataset, no ML model.
 
 import numpy as np
@@ -9,6 +8,8 @@ from app.config import SAMPLE_RATE, SILENCE_RMS_THRESHOLD
 class SoundClassifier:
     def __init__(self, sr: int = SAMPLE_RATE):
         self.sr = sr
+        self.sub_len = int(0.02 * sr)
+        self.sub_hop = int(0.01 * sr)
 
     def classify(self, window: np.ndarray):
         if len(window) < self.sr // 4:
@@ -19,30 +20,27 @@ class SoundClassifier:
         if rms_total < SILENCE_RMS_THRESHOLD:
             return "Silence", 1.0
 
-        sub_len = int(0.02 * self.sr)
-        sub_hop = int(0.01 * self.sr)
-        energies = []
-        for start in range(0, len(window) - sub_len, sub_hop):
-            seg = window[start:start + sub_len]
-            energies.append(np.sqrt(np.mean(seg ** 2)))
-        energies = np.array(energies) if energies else np.array([rms_total])
+        n_sub = (len(window) - self.sub_len) // self.sub_hop
+        if n_sub > 0:
+            idx = np.arange(self.sub_len)[None, :] + self.sub_hop * np.arange(n_sub)[:, None]
+            energies = np.sqrt(np.mean(window[idx] ** 2, axis=1))
+        else:
+            energies = np.array([rms_total])
 
         onset_thresh = max(SILENCE_RMS_THRESHOLD * 1.5, np.median(energies) * 1.8)
-        onsets = 0
-        for i in range(1, len(energies)):
-            if energies[i] > onset_thresh and energies[i] > energies[i - 1] * 1.5:
-                onsets += 1
+        rising = (energies[1:] > onset_thresh) & (energies[1:] > energies[:-1] * 1.5)
+        onsets = int(np.count_nonzero(rising))
 
         peak = float(np.max(np.abs(window)))
         crest_factor = peak / (rms_total + 1e-6)
 
         signs = np.sign(window)
         signs[signs == 0] = 1
-        zcr = np.mean(signs[:-1] != signs[1:])
+        zcr = float(np.mean(signs[:-1] != signs[1:]))
 
         fft_len = min(2048, len(window))
         spec = np.abs(np.fft.rfft(window[-fft_len:] * np.hanning(fft_len))) + 1e-9
-        flatness = np.exp(np.mean(np.log(spec))) / np.mean(spec)
+        flatness = float(np.exp(np.mean(np.log(spec))) / np.mean(spec))
         freqs = np.fft.rfftfreq(fft_len, d=1.0 / self.sr)
         centroid = float(np.sum(freqs * spec) / np.sum(spec))
 

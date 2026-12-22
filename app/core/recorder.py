@@ -1,5 +1,6 @@
 import os
 import re
+import threading
 import time
 from datetime import datetime
 
@@ -18,6 +19,7 @@ class Recorder:
         self._buffer = []
         self._start_time = None
         self.last_saved_path = ""
+        self._lock = threading.Lock()
 
     @property
     def is_recording(self) -> bool:
@@ -37,26 +39,28 @@ class Recorder:
         self._recording = True
 
     def write(self, chunk: np.ndarray):
-        if self._recording:
-            self._buffer.append(chunk.astype(np.int16).copy())
+        with self._lock:
+            if self._recording:
+                self._buffer.append(chunk.astype(np.int16).copy())
 
     def stop(self) -> str:
-        if not self._recording:
+        with self._lock:
+            if not self._recording:
+                return ""
+            self._recording = False
+            buffer, self._buffer = self._buffer, []
+        if not buffer:
             return ""
-        self._recording = False
-        if not self._buffer:
-            return ""
-        audio = np.concatenate(self._buffer).astype(np.int16)
+        audio = np.concatenate(buffer).astype(np.int16)
         path = self._next_path()
         sf.write(path, audio, self.sample_rate, subtype="PCM_16")
         self.last_saved_path = path
-        self._buffer = []
         return path
 
     def _next_path(self) -> str:
         existing = [f for f in os.listdir(self.recordings_dir)
                     if re.match(r"recording_\d+.*\.wav$", f)]
-        nums = [int(re.findall(r"\d+", f)[0]) for f in existing] if existing else [0]
-        n = max(nums) + 1 if existing else 1
+        nums = [int(re.findall(r"\d+", f)[0]) for f in existing]
+        n = max(nums) + 1 if nums else 1
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         return os.path.join(self.recordings_dir, f"recording_{n:03d}_{timestamp}.wav")
