@@ -29,7 +29,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.0.2"
 
 // ── Pins ───────────────────────────────────────────────────────
 #define I2S_WS    15
@@ -58,7 +58,7 @@ static const float FIR[] = {
 };
 #define FIR_LEN (sizeof(FIR) / sizeof(FIR[0]))
 
-int32_t i2sBuffer[I2S_BLOCK];
+int32_t i2sBuffer[I2S_BLOCK * 2];        // both I2S slots, interleaved
 float   history[FIR_LEN + I2S_BLOCK];     // filter history + current block
 float   dcX1 = 0, dcY1 = 0;
 uint8_t frameBuf[5 + OUT_BLOCK * 2 + 1];
@@ -86,6 +86,12 @@ struct UiState {
 volatile int8_t waveDisp[WAVE_W];
 volatile uint8_t waveIdx = 0;
 
+int32_t  rawPeak = 0;                    // loudest word in the slot we use
+int32_t  peakA = 0, peakB = 0;           // per-slot peaks, reported in STAT
+float    energyA = 0, energyB = 0;       // slow per-slot loudness, picks the mic's slot
+uint8_t  micSlot = 0;                    // 0 = first word of each pair, 1 = second
+uint32_t lastStatMs = 0;
+
 char cmdBuf[64];
 uint8_t cmdLen = 0;
 
@@ -97,7 +103,7 @@ void i2sSetup() {
     .mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX),
     .sample_rate = I2S_RATE,
     .bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT,
-    .channel_format = I2S_CHANNEL_FMT_ONLY_LEFT,
+    .channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT,   // read both slots; L/R wiring varies
     .communication_format = I2S_COMM_FORMAT_STAND_I2S,
     .intr_alloc_flags = 0,
     .dma_buf_count = 6,
@@ -114,7 +120,7 @@ void i2sSetup() {
   };
   i2s_driver_install(I2S_PORT, &cfg, 0, NULL);
   i2s_set_pin(I2S_PORT, &pins);
-  i2s_zero_dma_buffer(I2S_PORT);
+  i2s_start(I2S_PORT);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -319,11 +325,29 @@ void setup() {
 void loop() {
   size_t bytesRead = 0;
   i2s_read(I2S_PORT, i2sBuffer, sizeof(i2sBuffer), &bytesRead, portMAX_DELAY);
-  int n = bytesRead / sizeof(int32_t);
+  int n = bytesRead / (2 * sizeof(int32_t));     // stereo frames
+
+  // The INMP441 talks only in the slot its L/R pin selects and leaves the
+  // other one idle, so follow whichever slot actually carries signal.
+  int32_t blkA = 0, blkB = 0;
+  for (int i = 0; i < n; i++) {
+    int32_t a = abs(i2sBuffer[2 * i] >> 8), b = abs(i2sBuffer[2 * i + 1] >> 8);
+    if (a > blkA) blkA = a;
+    if (b > blkB) blkB = b;
+  }
+  if (blkA > peakA) peakA = blkA;
+  if (blkB > peakB) peakB = blkB;
+  energyA = 0.95f * energyA + 0.05f * blkA;
+  energyB = 0.95f * energyB + 0.05f * blkB;
+  if (micSlot == 0 && energyB > 4 * energyA + 8) micSlot = 1;
+  else if (micSlot == 1 && energyA > 4 * energyB + 8) micSlot = 0;
 
   // 24-bit sample, left aligned in 32 bits -> float in int16 range, DC blocked
   for (int i = 0; i < n; i++) {
-    float x = (float)(i2sBuffer[i] >> 8) / 256.0f;
+    int32_t word = i2sBuffer[2 * i + micSlot];
+    int32_t r = abs(word >> 8);
+    if (r > rawPeak) rawPeak = r;
+    float x = (float)(word >> 8) / 256.0f;
     float y = x - dcX1 + 0.995f * dcY1;
     dcX1 = x;
     dcY1 = y;
@@ -356,6 +380,16 @@ void loop() {
   // one waveform column per block for the OLED strip
   waveDisp[waveIdx] = (int8_t)constrain(peak / 2048, 0, 6);
   waveIdx = (waveIdx + 1) % WAVE_W;
+
+  // once a second, report the loudest raw I2S word: 0 means the mic sends nothing
+  if (millis() - lastStatMs >= 1000) {
+    lastStatMs = millis();
+    char msg[72];
+    snprintf(msg, sizeof(msg), "STAT raw_peak=%ld slot=%c a=%ld b=%ld",
+             (long)rawPeak, micSlot ? 'B' : 'A', (long)peakA, (long)peakB);
+    sendFrame(FRAME_INFO, (const uint8_t *)msg, strlen(msg));
+    rawPeak = peakA = peakB = 0;
+  }
 
   readCommands();
 }

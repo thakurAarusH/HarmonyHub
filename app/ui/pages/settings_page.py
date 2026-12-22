@@ -140,7 +140,7 @@ class SettingsPage(QtWidgets.QWidget):
 
         # ── Status ──────────────────────────────────────────────
         status = SectionCard("Connection details")
-        self.info = _InfoGrid(["State", "Port", "Protocol", "Firmware", "Samples received",
+        self.info = _InfoGrid(["State", "Port", "Protocol", "Firmware", "Mic (raw I2S)", "Samples received",
                                "Bad frames", "Latency", "Last error"])
         status.add(self.info)
         self.tip = QtWidgets.QLabel("")
@@ -250,6 +250,11 @@ class SettingsPage(QtWidgets.QWidget):
                                    "text": "text lines (old firmware, slower)",
                                    "detect": "detecting…"}.get(d["protocol"], d["protocol"]))
         self.info.set("Firmware", self.app_state.firmware_info or "-")
+        raw = self.app_state.mic_raw_peak
+        if raw is None:
+            self.info.set("Mic (raw I2S)", "-")
+        else:
+            self.info.set("Mic (raw I2S)", f"peak {raw:,}" + ("  \u2014 no signal from mic" if raw <= 1 else ""))
         self.info.set("Samples received", f"{d['samples']:,}")
         self.info.set("Bad frames", d["bad_frames"])
         lat = self.app_state.latency_ms()
@@ -260,6 +265,10 @@ class SettingsPage(QtWidgets.QWidget):
     def _tip_for(self, d) -> str:
         if self.app_state.engine is None:
             return "Not connected. Plug in the ESP32 and press Connect, or pick the demo signal."
+        if self.app_state.is_connected and (self.app_state.mic_raw_peak or 0) <= 1 and self.app_state.mic_raw_peak is not None:
+            return ("The board is streaming but the microphone sends only zeros. Check the "
+                    "INMP441 wiring: SD\u2192GPIO32, SCK\u2192GPIO14, WS\u2192GPIO15, "
+                    "VDD\u21923V3 (not 5V), L/R\u2192GND, and that every jumper is seated.")
         if self.app_state.is_demo or self.app_state.is_connected:
             if d["protocol"] == "text":
                 return ("Old firmware detected. Flash firmware/harmony_hub_firmware for "

@@ -25,7 +25,7 @@ Everything needed to go from loose parts to audio streaming into HarmonyHub.
 | SCK | **GPIO 14** | I2S bit clock |
 | WS  | **GPIO 15** | I2S word select (left/right clock) |
 | SD  | **GPIO 32** | I2S data out of the mic |
-| L/R | GND | Selects the left channel, which the firmware reads |
+| L/R | GND | Picks the mic's I2S slot. The firmware reads both slots and follows the one with sound, so a loose L/R still works |
 
 ### SSD1306 OLED → ESP32 (optional)
 
@@ -69,7 +69,7 @@ The sketch is in `firmware/harmony_hub_firmware/harmony_hub_firmware.ino`.
    - Port: `/dev/ttyUSB0` (Linux), `COMx` (Windows) or `/dev/cu.usbserial-*` (macOS)
 6. Upload. If it hangs on `Connecting.....`, hold the **BOOT** button until the upload starts.
 
-After the upload the OLED shows *HarmonyHub fw 2.0.0* and then *Waiting for app*.
+After the upload the OLED shows *HarmonyHub fw 2.0.2* and then *Waiting for app*.
 
 > Close the Arduino Serial Monitor before starting HarmonyHub. Only one program can hold the port at a time, and the stream is binary, so the monitor only shows gibberish anyway.
 
@@ -94,7 +94,7 @@ Open **Settings → Connection details**. When everything is right it shows:
 
 - State: `Streaming`
 - Protocol: `binary frames (v2 firmware)`
-- Firmware: `HELLO HarmonyHub fw=2.0.0 sr=8000 mic=INMP441 oled=yes`
+- Firmware: `HELLO HarmonyHub fw=2.0.2 sr=8000 mic=INMP441 oled=yes`
 
 The OLED switches from *Waiting for app* to the live note/sound view and follows the page you're on: the tuner needle on the Tuner page, the matched song title on Song ID.
 
@@ -107,7 +107,7 @@ The OLED switches from *Waiting for app* to the live note/sound view and follows
 | *Port busy* | Close the Arduino Serial Monitor / other serial apps |
 | *Port open, waiting for audio* | Wrong baud, or old firmware. Press **EN** on the board; re-flash. |
 | Protocol says *text lines* | Old firmware is still on the board. Flash the v2 sketch for lower latency. |
-| Connected, but the waveform is flat | Check SD→GPIO32 and L/R→GND. Make sure VDD is on 3V3, not 5V. |
+| Connected, but the waveform is flat | Open **Settings → Connection details** and look at *Mic (raw I2S)*. A peak of 0–1 means the mic sends nothing: check VDD→3V3 (not 5V), SCK→GPIO14 / WS→GPIO15 (easy to swap), SD→GPIO32, and reseat the module in the breadboard. |
 | Signal is very quiet | Raise `GAIN` at the top of the sketch (4 → 8) and re-flash |
 | Signal clips constantly | Lower `GAIN` (4 → 2) |
 | OLED blank | Check SDA/SCL aren't swapped. Some modules use address 0x3D; the firmware tries both. |
@@ -121,7 +121,9 @@ ESP32 → PC, 921600 baud, binary frames:
 0xA5 0x5A | type (1) | length (2, little endian) | payload | checksum (1 = sum of payload & 0xFF)
 
 type 0x01  audio  int16 little-endian samples, 8000 Hz mono, 128 per frame (16 ms)
-type 0x02  info   ASCII, e.g. "HELLO HarmonyHub fw=2.0.0 sr=8000 mic=INMP441 oled=yes"
+type 0x02  info   ASCII, e.g. "HELLO HarmonyHub fw=2.0.2 sr=8000 mic=INMP441 oled=yes"
+                  and once a second "STAT raw_peak=<n> slot=A|B a=<n> b=<n>"
+                  (loudest 24-bit mic word per I2S slot; 0 means that slot is silent)
 ```
 
 PC → ESP32, newline-terminated text:

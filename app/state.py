@@ -51,6 +51,7 @@ class AppState(QtCore.QObject):
         # cached current values - pages that just opened read these directly
         self.is_connected = False
         self.firmware_info = ""
+        self.mic_raw_peak = None          # None until firmware >= 2.0.1 reports it
         self.current_note = "--"
         self.current_freq = 0.0
         self.current_cents = 0.0
@@ -110,6 +111,7 @@ class AppState(QtCore.QObject):
             self.is_connected = False
             self.connection_changed.emit(False)
         self.firmware_info = ""
+        self.mic_raw_peak = None
         self.firmware_info_changed.emit("")
         self.engine_lost.emit()
 
@@ -212,5 +214,12 @@ class AppState(QtCore.QObject):
         self.connection_changed.emit(connected)
 
     def _on_info(self, text: str):
+        if text.startswith("STAT"):
+            # firmware heartbeat: "STAT raw_peak=<loudest raw I2S word last second>"
+            for part in text.split()[1:]:
+                key, _, value = part.partition("=")
+                if key == "raw_peak" and value.lstrip("-").isdigit():
+                    self.mic_raw_peak = int(value)
+            return
         self.firmware_info = text
         self.firmware_info_changed.emit(text)

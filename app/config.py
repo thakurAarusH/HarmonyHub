@@ -89,4 +89,4 @@ APP_AUTHOR = "Aarush Thakur"
 APP_DESCRIPTION = "Real Time Audio Analysis Platform"
 APP_GITHUB = "https://github.com/thakurAarusH/HarmonyHub"
 
-FIRMWARE_VERSION_EXPECTED = "2.0.0"
+FIRMWARE_VERSION_EXPECTED = "2.0.2"
