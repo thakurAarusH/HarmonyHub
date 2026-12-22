@@ -2,7 +2,7 @@
 
 Everything needed to go from loose parts to audio streaming into HarmonyHub.
 
-![Hardware](../assets/hardware.png)
+![Hardware](../assets/setup.jpg)
 
 ## Parts
 
