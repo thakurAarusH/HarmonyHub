@@ -17,7 +17,7 @@ STEPS = [
     "Ready",
 ]
 
-STEP_DURATION_MS = 420
+STEP_DURATION_MS = 200
 
 
 class SplashScreen(QtWidgets.QWidget):
@@ -31,23 +31,23 @@ class SplashScreen(QtWidgets.QWidget):
         self.setFixedSize(440, 280)
         self._screen_center()
 
-        self._opacity_effect = QtWidgets.QGraphicsOpacityEffect(self)
-        self._opacity_effect.setOpacity(0.0)
-        self.setGraphicsEffect(self._opacity_effect)
+        # window opacity, not a QGraphicsOpacityEffect: effects on a top-level
+        # translucent window fight the window's own painter
+        self.setWindowOpacity(0.0)
 
         self._step_index = -1
         self._step_progress = 0.0   # 0..1, drives the progress bar fill
 
         self._build_ui()
 
-        self._fade_in = QPropertyAnimation(self._opacity_effect, b"opacity", self)
+        self._fade_in = QPropertyAnimation(self, b"windowOpacity", self)
         self._fade_in.setDuration(320)
         self._fade_in.setStartValue(0.0)
         self._fade_in.setEndValue(1.0)
         self._fade_in.setEasingCurve(QEasingCurve.OutCubic)
 
-        self._fade_out = QPropertyAnimation(self._opacity_effect, b"opacity", self)
-        self._fade_out.setDuration(280)
+        self._fade_out = QPropertyAnimation(self, b"windowOpacity", self)
+        self._fade_out.setDuration(200)
         self._fade_out.setStartValue(1.0)
         self._fade_out.setEndValue(0.0)
         self._fade_out.setEasingCurve(QEasingCurve.InCubic)
@@ -98,7 +98,7 @@ class SplashScreen(QtWidgets.QWidget):
         self.update()
 
         if self._step_index == len(STEPS) - 1:
-            QtCore.QTimer.singleShot(STEP_DURATION_MS + 180, self._begin_fade_out)
+            QtCore.QTimer.singleShot(STEP_DURATION_MS + 80, self._begin_fade_out)
             self._step_timer.stop()
 
     def _auto_advance(self):

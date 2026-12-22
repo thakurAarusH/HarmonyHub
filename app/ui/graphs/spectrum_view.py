@@ -3,36 +3,49 @@ import numpy as np
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 
-from app.ui.theme import Colors
+from app.ui.theme import Colors, Typography
+from app.ui.graphs.freq_axis import ColumnMap, draw_freq_labels, freq_to_x, format_hz
+from app.ui.graphs.fastpath import polygon
+from app.config import DISPLAY_MIN_FREQ
 
-DB_FLOOR = -60.0
+DB_FLOOR = -80.0
 DB_CEIL = 0.0
-GRID_DB_LINES = (0, -20, -40, -60)
+GRID_DB_LINES = (-20, -40, -60)
+AXIS_H = 16
 
 
 class SpectrumView(QtWidgets.QWidget):
-    def __init__(self, fft_size: int = 2048, sample_rate: int = 8000, fps: int = 30,
-                 smoothing_tau: float = 0.08, peak_hold_decay_db_per_sec: float = 24.0,
-                 parent=None):
+    """Log-frequency spectrum analyser.
+
+    Pulls the latest samples from `source` (a callable returning up to n
+    samples) once per frame instead of being pushed an FFT per audio chunk,
+    and does nothing at all while hidden."""
+
+    def __init__(self, source, fft_size: int = 2048, sample_rate: int = 8000, fps: int = 30,
+                 smoothing_tau: float = 0.06, peak_hold_decay_db_per_sec: float = 30.0,
+                 show_axis: bool = True, parent=None):
         super().__init__(parent)
+        self.source = source
         self.fft_size = fft_size
         self.sample_rate = sample_rate
         self.smoothing_tau = smoothing_tau
         self.peak_hold_decay = peak_hold_decay_db_per_sec
+        self.show_axis = show_axis
+        self.frame_listeners = []           # callables(db_bins) fed once per frame
 
         self._window = np.hanning(fft_size).astype(np.float32)
-        self._freqs = np.fft.rfftfreq(fft_size, d=1.0 / sample_rate)
-        n_bins = len(self._freqs)
-
+        self.freqs = np.fft.rfftfreq(fft_size, d=1.0 / sample_rate)
+        n_bins = len(self.freqs)
         self._full_scale_ref = 32767.0 * float(np.sum(self._window)) / 2.0
+        self._min_bin = int(np.searchsorted(self.freqs, DISPLAY_MIN_FREQ))
 
-        self._raw_frame = np.zeros(fft_size, dtype=np.float32)   # reused scratch as it should be
         self._target_db = np.full(n_bins, DB_FLOOR, dtype=np.float32)
         self._display_db = np.full(n_bins, DB_FLOOR, dtype=np.float32)
         self._peak_db = np.full(n_bins, DB_FLOOR, dtype=np.float32)
         self._noise_floor_db = DB_FLOOR
-
+        self._raw_floor_db = DB_FLOOR
         self._have_data = False
+        self._col_map = None
 
         self.setMinimumHeight(70)
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
@@ -40,75 +53,75 @@ class SpectrumView(QtWidgets.QWidget):
 
         self._last_tick = time.perf_counter()
         self._timer = QtCore.QTimer(self)
+        self._timer.setTimerType(Qt.PreciseTimer)
         self._timer.timeout.connect(self._on_tick)
         self._timer.start(int(1000 / fps))
 
-    #data ingestion
-    def set_samples(self, latest_frame: np.ndarray):
-        
-        n = len(latest_frame)
-        if n == 0:
-            return
-        if n >= self.fft_size:
-            frame = np.asarray(latest_frame[-self.fft_size:], dtype=np.float32)
-        else:
-            self._raw_frame.fill(0.0)
-            self._raw_frame[-n:] = latest_frame
-            frame = self._raw_frame
-
-        windowed = frame * self._window
-        mag = np.abs(np.fft.rfft(windowed)).astype(np.float32)
-
+    def _compute(self):
+        frame = self.source(self.fft_size)
+        n = len(frame)
+        if n < 64:
+            return False
+        if n < self.fft_size:
+            padded = np.zeros(self.fft_size, dtype=np.float32)
+            padded[-n:] = frame
+            frame = padded
+        mag = np.abs(np.fft.rfft(frame.astype(np.float32) * self._window))
         db = 20.0 * np.log10(mag / self._full_scale_ref + 1e-12)
+        # floor is measured before clipping, otherwise it just reads DB_FLOOR
+        self._raw_floor_db = float(np.percentile(db[self._min_bin:], 20))
         np.clip(db, DB_FLOOR, DB_CEIL, out=db)
         self._target_db[:] = db
         self._have_data = True
+        return True
+
+    def reset(self):
+        self._target_db.fill(DB_FLOOR)
+        self._display_db.fill(DB_FLOOR)
+        self._peak_db.fill(DB_FLOOR)
+        self._have_data = False
+        self.update()
 
     @property
     def dominant_frequency_hz(self) -> float:
-
         if not self._have_data:
             return 0.0
-        idx = int(np.argmax(self._display_db))
-        return float(self._freqs[idx])
+        idx = self._min_bin + int(np.argmax(self._display_db[self._min_bin:]))
+        return float(self.freqs[idx]) if self._display_db[idx] > max(self._noise_floor_db, DB_FLOOR) + 12 else 0.0
 
     @property
     def target_db_bins(self) -> np.ndarray:
-
         return self._target_db
 
     @property
     def peak_frequency_hz(self) -> float:
-
         if not self._have_data:
             return 0.0
-        idx = int(np.argmax(self._peak_db))
-        return float(self._freqs[idx])
+        idx = self._min_bin + int(np.argmax(self._peak_db[self._min_bin:]))
+        return float(self.freqs[idx]) if self._peak_db[idx] > max(self._noise_floor_db, DB_FLOOR) + 12 else 0.0
 
     @property
     def noise_floor_db(self) -> float:
-
         return float(self._noise_floor_db)
 
     #animation tick
     def _on_tick(self):
         now = time.perf_counter()
-        dt = min(now - self._last_tick, 0.1)  
+        dt = min(now - self._last_tick, 0.1)
         self._last_tick = now
+        if not self.isVisible() or not self._compute():
+            return
 
-        if self._have_data:
-            alpha = 1.0 - np.exp(-dt / self.smoothing_tau)
-            self._display_db += (self._target_db - self._display_db) * alpha
+        for listener in self.frame_listeners:
+            listener(self._target_db)
 
-            decay = self.peak_hold_decay * dt
-            np.maximum(self._target_db, self._peak_db - decay, out=self._peak_db)
+        alpha = 1.0 - np.exp(-dt / self.smoothing_tau)
+        self._display_db += (self._target_db - self._display_db) * alpha
+        np.maximum(self._target_db, self._peak_db - self.peak_hold_decay * dt, out=self._peak_db)
 
-            current_floor = float(self._display_db.min())
-            if current_floor < self._noise_floor_db:
-                floor_alpha = 1.0 - np.exp(-dt / 0.3)   
-            else:
-                floor_alpha = 1.0 - np.exp(-dt / 4.0)   
-            self._noise_floor_db += (current_floor - self._noise_floor_db) * floor_alpha
+        current_floor = self._raw_floor_db
+        tau = 0.3 if current_floor < self._noise_floor_db else 4.0
+        self._noise_floor_db += (current_floor - self._noise_floor_db) * (1.0 - np.exp(-dt / tau))
 
         self.update()
 
@@ -117,74 +130,68 @@ class SpectrumView(QtWidgets.QWidget):
         p = QtGui.QPainter(self)
         w, h = self.width(), self.height()
         p.fillRect(0, 0, w, h, QtGui.QColor(Colors.bg_panel))
-
         if w <= 0 or h <= 0:
             return
+        plot_h = h - (AXIS_H if self.show_axis else 0)
 
-        self._draw_grid(p, w, h)
+        self._draw_grid(p, w, plot_h)
+        if self.show_axis:
+            draw_freq_labels(p, w, plot_h + 1, AXIS_H - 2, grid_top=0, grid_bottom=plot_h)
 
         if not self._have_data:
             return
 
-        n_cols = max(1, w)
-        col_db = self._resample_to_columns(self._display_db, n_cols)
-        col_peak_db = self._resample_to_columns(self._peak_db, n_cols)
+        if self._col_map is None or self._col_map.n_cols != w:
+            self._col_map = ColumnMap(self.freqs, w)
+        ys = self._db_to_y(self._col_map.apply(self._display_db), plot_h)
+        peak_ys = self._db_to_y(self._col_map.apply(self._peak_db), plot_h)
+        xs = np.arange(w, dtype=np.float64)
 
-        ys = self._db_to_y(col_db, h)
+        line = polygon(xs, ys)
+        fill = polygon(np.concatenate([xs, [w - 1, 0]]), np.concatenate([ys, [plot_h, plot_h]]))
 
-        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-
-
-        path = QtGui.QPainterPath()
-        path.moveTo(0, h)
-        for x in range(n_cols):
-            path.lineTo(x, ys[x])
-        path.lineTo(n_cols - 1, h)
-        path.closeSubpath()
-
-        gradient = QtGui.QLinearGradient(0, 0, 0, h)
+        gradient = QtGui.QLinearGradient(0, 0, 0, plot_h)
         top_color = QtGui.QColor(Colors.viz_spectrum)
-        top_color.setAlphaF(0.55)
+        top_color.setAlphaF(0.45)
         bottom_color = QtGui.QColor(Colors.viz_spectrum)
         bottom_color.setAlphaF(0.02)
         gradient.setColorAt(0.0, top_color)
         gradient.setColorAt(1.0, bottom_color)
         p.setPen(Qt.NoPen)
         p.setBrush(gradient)
-        p.drawPath(path)
+        p.drawPolygon(fill)        # fill without AA: the AA outline on top hides the edge
+        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
 
         p.setPen(QtGui.QPen(QtGui.QColor(Colors.viz_spectrum), 1.5))
-        line_points = [QtCore.QPointF(x, ys[x]) for x in range(n_cols)]
-        p.drawPolyline(QtGui.QPolygonF(line_points))
+        p.setBrush(Qt.NoBrush)
+        p.drawPolyline(line)
 
+        peak_color = QtGui.QColor(Colors.viz_spectrum_peak)
+        peak_color.setAlphaF(0.7)
+        p.setPen(QtGui.QPen(peak_color, 1.0))
+        p.drawPolyline(polygon(xs, peak_ys))
 
-        peak_ys = self._db_to_y(col_peak_db, h)
-        p.setPen(QtGui.QPen(QtGui.QColor(Colors.viz_spectrum_peak), 1.0))
-        peak_points = [QtCore.QPointF(x, peak_ys[x]) for x in range(n_cols)]
-        p.drawPolyline(QtGui.QPolygonF(peak_points))
+        dom = self.dominant_frequency_hz
+        if dom > 0:
+            x = float(freq_to_x(dom, w))
+            p.setPen(QtGui.QPen(QtGui.QColor(Colors.viz_spectrum_peak), 1, Qt.DashLine))
+            p.drawLine(QtCore.QPointF(x, 0), QtCore.QPointF(x, plot_h))
+            p.setFont(Typography.mono_font(Typography.size_small, QtGui.QFont.DemiBold))
+            label = f"{format_hz(round(dom))} Hz"
+            tx = x + 6 if x < w - 80 else x - 76
+            p.drawText(QtCore.QRectF(tx, 2, 72, 16), Qt.AlignLeft | Qt.AlignVCenter, label)
 
     def _draw_grid(self, p, w, h):
-        p.setPen(QtGui.QPen(QtGui.QColor(Colors.border_subtle), 1))
+        p.setFont(Typography.mono_font(Typography.size_micro))
         for db_level in GRID_DB_LINES:
-            y = self._db_to_y(np.array([db_level], dtype=np.float32), h)[0]
-            p.drawLine(0, int(y), w, int(y))
+            y = float(self._db_to_y(np.array([db_level], dtype=np.float32), h)[0])
+            p.setPen(QtGui.QPen(QtGui.QColor(Colors.border_subtle), 1))
+            p.drawLine(QtCore.QPointF(0, y), QtCore.QPointF(w, y))
+            p.setPen(QtGui.QColor(Colors.text_disabled))
+            p.drawText(QtCore.QRectF(w - 44, y - 14, 40, 13), Qt.AlignRight | Qt.AlignBottom,
+                       f"{db_level} dB")
 
     @staticmethod
     def _db_to_y(db_values: np.ndarray, h: int) -> np.ndarray:
         t = (db_values - DB_CEIL) / (DB_FLOOR - DB_CEIL)   # 0 at ceil, 1 at floor
         return np.clip(t, 0.0, 1.0) * h
-
-    @staticmethod
-    def _resample_to_columns(bin_values: np.ndarray, n_cols: int) -> np.ndarray:
-
-        n_bins = len(bin_values)
-        if n_bins >= n_cols:
-            usable_len = (n_bins // n_cols) * n_cols
-            if usable_len >= n_cols:
-                trimmed = bin_values[:usable_len]
-                return trimmed.reshape(n_cols, -1).max(axis=1)
-        xs = np.linspace(0, n_bins - 1, n_cols)
-        return np.interp(xs, np.arange(n_bins), bin_values)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)

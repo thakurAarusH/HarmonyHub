@@ -1,7 +1,7 @@
 from PyQt5 import QtCore, QtGui, QtWidgets
-from PyQt5.QtCore import Qt, QPropertyAnimation, QEasingCurve
+from PyQt5.QtCore import Qt
 
-from app.ui.theme import Colors, Spacing, Typography, Radius
+from app.ui.theme import Colors, Spacing, Typography
 from app.ui.icons import Icons
 from app.ui.nav_rail import NavRail
 from app.config import APP_NAME
@@ -180,7 +180,7 @@ class ComingSoonPage(QtWidgets.QWidget):
         title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
-        sub = QtWidgets.QLabel("This tool is being built in the next step.")
+        sub = QtWidgets.QLabel("This page failed to load. Check the terminal for the error.")
         sub.setProperty("variant", "secondary")
         sub.setAlignment(Qt.AlignCenter)
         layout.addWidget(sub)
@@ -205,10 +205,10 @@ class _ResizeGrip(QtWidgets.QWidget):
 #  Main window
 # ─────────────────────────────────────────────────────────────────
 class MainWindow(QtWidgets.QWidget):
-    
 
-    def __init__(self):
+    def __init__(self, app_state=None):
         super().__init__()
+        self.app_state = app_state
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
         self.setAttribute(Qt.WA_TranslucentBackground, False)
         self.setMinimumSize(1040, 680)
@@ -218,6 +218,25 @@ class MainWindow(QtWidgets.QWidget):
         self._pages = {}
         self._build_ui()
         self._build_resize_grips()
+        self._build_shortcuts()
+
+        if app_state is not None:
+            app_state.connection_changed.connect(self.nav_rail.connection_dot.set_connected)
+            self.nav_rail.connection_dot.set_connected(app_state.is_connected)
+
+    def _build_shortcuts(self):
+        for i, (key, _, _) in enumerate(NAV_ITEMS, start=1):
+            sc = QtWidgets.QShortcut(QtGui.QKeySequence(f"Ctrl+{i}"), self)
+            sc.activated.connect(lambda k=key: self.show_page(k))
+        QtWidgets.QShortcut(QtGui.QKeySequence("F11"), self,
+                            activated=self.title_bar._toggle_maximize)
+        if self.app_state is not None:
+            QtWidgets.QShortcut(QtGui.QKeySequence("Ctrl+R"), self,
+                                activated=self.app_state.toggle_recording)
+
+    def show_page(self, key: str):
+        self.nav_rail.set_active(key, animate=True)
+        self._on_page_changed(key)
 
     def _build_ui(self):
         outer = QtWidgets.QVBoxLayout(self)

@@ -14,11 +14,11 @@ class Card(QtWidgets.QWidget):
         self._hoverable = hoverable
         self._elevation = 0.0   # 0..1, animated
 
-        self._shadow = QtWidgets.QGraphicsDropShadowEffect(self)
-        self._shadow.setColor(Colors.shadow_color)
-        self._shadow.setOffset(0, 2)
-        self._shadow.setBlurRadius(8)
-        self.setGraphicsEffect(self._shadow)
+        # No QGraphicsDropShadowEffect: it re-renders every child (including
+        # the 30-60 fps graphs) offscreen on each frame, which costs a lot of
+        # CPU and caused the "QPainter::begin: A paint device can only be
+        # painted by one painter at a time" spam. A border + tint reads fine.
+        self.setAttribute(Qt.WA_StyledBackground, False)
 
         self._elevation_anim = QPropertyAnimation(self, b"elevation", self)
         self._elevation_anim.setDuration(180)
@@ -36,8 +36,6 @@ class Card(QtWidgets.QWidget):
 
     def setElevation(self, v):
         self._elevation = max(0.0, min(1.0, v))
-        self._shadow.setBlurRadius(8 + 16 * self._elevation)
-        self._shadow.setOffset(0, 2 + 6 * self._elevation)
         self.update()
 
     elevation = pyqtProperty(float, getElevation, setElevation)
@@ -144,3 +142,24 @@ class StatTile(QtWidgets.QWidget):
         if self.unit:
             text += f" {self.unit}"
         p.drawText(QtCore.QRectF(0, 18, self.width(), 32), Qt.AlignLeft | Qt.AlignVCenter, text)
+
+
+class SectionCard(Card):
+    """Card with an uppercase title row and optional widgets on the right."""
+
+    def __init__(self, title: str, actions=(), parent=None, padding: int = Spacing.md):
+        super().__init__(parent, padding=padding, hoverable=False)
+        header = QtWidgets.QHBoxLayout()
+        header.setSpacing(Spacing.xs)
+        self.title_label = QtWidgets.QLabel(title.upper())
+        self.title_label.setProperty("variant", "h3")
+        header.addWidget(self.title_label)
+        header.addStretch(1)
+        for w in actions:
+            header.addWidget(w)
+        self._layout.addLayout(header)
+        self._layout.setSpacing(Spacing.xs)
+
+    def add(self, widget, stretch: int = 0):
+        self._layout.addWidget(widget, stretch)
+        return widget

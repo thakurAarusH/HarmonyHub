@@ -6,6 +6,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 
 from app.ui.theme import Colors
+from app.ui.graphs.fastpath import polygon
 
 
 _FULL_SCALE_RMS = 32767.0 / np.sqrt(2.0)
@@ -13,8 +14,10 @@ _FULL_SCALE_RMS = 32767.0 / np.sqrt(2.0)
 
 class WaveformView(QtWidgets.QWidget):
     def __init__(self, window_seconds: float = 2.0, sample_rate: int = 8000,
-                 fps: int = 30, parent=None):
+                 fps: int = 30, autoscale: bool = False, parent=None):
         super().__init__(parent)
+        self.autoscale = autoscale
+        self._display_peak = 1000.0
         self.sample_rate = sample_rate
         self.capacity = max(2, int(window_seconds * sample_rate))
 
@@ -32,9 +35,17 @@ class WaveformView(QtWidgets.QWidget):
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
         self.setAttribute(Qt.WA_NoSystemBackground, True)
 
+        self._dirty = False
         self._timer = QtCore.QTimer(self)
-        self._timer.timeout.connect(self.update)
+        self._timer.setTimerType(Qt.PreciseTimer)
+        self._timer.timeout.connect(self._on_tick)
         self._timer.start(int(1000 / fps))
+
+    def _on_tick(self):
+        # repaint only when new audio arrived and someone can see it
+        if self._dirty and self.isVisible():
+            self._dirty = False
+            self.update()
 
     #data ingestion-cheap, called whenever audio arrives
     def append_samples(self, chunk: np.ndarray):
@@ -44,8 +55,14 @@ class WaveformView(QtWidgets.QWidget):
         chunk = chunk.astype(np.float32, copy=False)
 
         rms = float(np.sqrt(np.mean(np.square(chunk, dtype=np.float64))))
-        self._current_level_db = float(20.0 * np.log10(rms / _FULL_SCALE_RMS + 1e-12))
+        level = float(20.0 * np.log10(rms / _FULL_SCALE_RMS + 1e-12))
+        # fast attack, slow release so the readout is legible
+        if level > self._current_level_db:
+            self._current_level_db = level
+        else:
+            self._current_level_db += (level - self._current_level_db) * 0.08
 
+        self._dirty = True
         if n >= self.capacity:
             self._buffer[:] = chunk[-self.capacity:]
             self._write_pos = 0
@@ -63,7 +80,6 @@ class WaveformView(QtWidgets.QWidget):
         self._filled = min(self.capacity, self._filled + n)
 
     def latest_samples(self, n: int) -> np.ndarray:
-
         ordered = self._ordered_view()
         if len(ordered) <= n:
             return ordered
@@ -88,6 +104,8 @@ class WaveformView(QtWidgets.QWidget):
         self._buffer.fill(0.0)
         self._write_pos = 0
         self._filled = 0
+        self._current_level_db = -60.0
+        self.update()
 
     def _ordered_view(self) -> np.ndarray:
 
@@ -117,14 +135,27 @@ class WaveformView(QtWidgets.QWidget):
 
         col_min, col_max = self._envelope(data, n_cols)
 
-        scale = (h * 0.42) / 32768.0
+        full_scale = 32768.0
+        if self.autoscale:
+            # follow the signal's peak (fast up, slow down) so quiet notes stay readable
+            peak = max(500.0, float(np.max(np.abs(data))))
+            rate = 0.5 if peak > self._display_peak else 0.05
+            self._display_peak += (peak - self._display_peak) * rate
+            full_scale = self._display_peak
+        scale = (h * 0.42) / full_scale
         y_top = cy - col_max * scale
         y_bot = cy - col_min * scale
 
-        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-        p.setPen(QtGui.QPen(QtGui.QColor(Colors.viz_waveform), 1.4))
-        lines = [QtCore.QLineF(x, y_top[x], x, y_bot[x]) for x in range(n_cols)]
-        p.drawLines(lines)
+        # min/max envelope as one closed shape: top edge left->right, bottom edge back
+        y_bot = np.maximum(y_bot, y_top + 1.0)
+        xs = np.arange(n_cols, dtype=np.float64)
+        shape = polygon(np.concatenate([xs, xs[::-1]]), np.concatenate([y_top, y_bot[::-1]]))
+        color = QtGui.QColor(Colors.viz_waveform)
+        # vertical strokes gain nothing from antialiasing and it's the costly part
+        p.setRenderHint(QtGui.QPainter.Antialiasing, False)
+        p.setPen(QtGui.QPen(color, 1.0))
+        p.setBrush(color)
+        p.drawPolygon(shape)
 
     @staticmethod
     def _envelope(data: np.ndarray, n_cols: int):

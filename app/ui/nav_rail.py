@@ -87,6 +87,37 @@ class _NavItem(QtWidgets.QWidget):
         p.drawText(label_rect, Qt.AlignHCenter | Qt.AlignTop, self.label)
 
 
+class _LogoMark(QtWidgets.QWidget):
+    """Rounded tile with a small waveform glyph."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(44)
+
+    def paintEvent(self, event):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        size = 40
+        rect = QtCore.QRectF((self.width() - size) / 2, 2, size, size)
+        grad = QtGui.QLinearGradient(rect.topLeft(), rect.bottomRight())
+        grad.setColorAt(0.0, QtGui.QColor(Colors.accent))
+        grad.setColorAt(1.0, QtGui.QColor(Colors.viz_waveform))
+        p.setPen(Qt.NoPen)
+        p.setBrush(grad)
+        p.drawRoundedRect(rect, 11, 11)
+        pen = QtGui.QPen(QtGui.QColor(Colors.bg_void), 2.4)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        heights = (0.25, 0.55, 0.9, 0.55, 0.75, 0.35)
+        cx0 = rect.left() + 9
+        step = (size - 18) / (len(heights) - 1)
+        for i, hgt in enumerate(heights):
+            x = cx0 + i * step
+            half = hgt * (size * 0.32)
+            p.drawLine(QtCore.QPointF(x, rect.center().y() - half),
+                       QtCore.QPointF(x, rect.center().y() + half))
+
+
 class _ConnectionDot(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
@@ -97,11 +128,15 @@ class _ConnectionDot(QtWidgets.QWidget):
 
         self._timer = QtCore.QTimer(self)
         self._timer.timeout.connect(self._tick)
-        self._timer.start(33)
         self._t = 0.0
 
     def set_connected(self, connected: bool):
         self._connected = connected
+        self.setToolTip("Audio source connected" if connected else "No audio source")
+        if connected:
+            self._timer.start(33)
+        else:
+            self._timer.stop()
         self.update()
 
     def _tick(self):
@@ -148,15 +183,7 @@ class NavRail(QtWidgets.QWidget):
         layout.setSpacing(0)
 
 
-        logo = QtWidgets.QLabel("H")
-        logo.setAlignment(Qt.AlignCenter)
-        logo.setFixedHeight(40)
-        logo_font = QtGui.QFont()
-        logo_font.setPixelSize(20)
-        logo_font.setWeight(QtGui.QFont.Bold)
-        logo.setFont(logo_font)
-        logo.setStyleSheet(f"color: {Colors.accent};")
-        layout.addWidget(logo)
+        layout.addWidget(_LogoMark(self))
         layout.addSpacing(Spacing.md)
 
         for key, icon_name, label in items:

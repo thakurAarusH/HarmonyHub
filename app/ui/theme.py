@@ -185,6 +185,12 @@ def build_stylesheet() -> str:
     }}
     QPushButton[variant="danger"]:hover {{ background-color: #3A1A1C; }}
 
+    QPushButton[variant="primary"]:disabled, QPushButton[variant="danger"]:disabled {{
+        background-color: {C.bg_surface};
+        border: 1px solid {C.border_subtle};
+        color: {C.text_disabled};
+    }}
+
     QPushButton[variant="ghost"] {{
         background-color: transparent;
         border: 1px solid transparent;
@@ -278,6 +284,43 @@ def build_stylesheet() -> str:
     QListWidget::item:hover:!selected {{
         background-color: {C.bg_elevated};
     }}
+
+    /* ───────── Dialogs & menus (top-level, need a real background) ───────── */
+    QDialog, QMessageBox, QInputDialog, QFileDialog {{
+        background-color: {C.bg_base};
+    }}
+    QMenu {{
+        background-color: {C.bg_surface};
+        border: 1px solid {C.border_default};
+        border-radius: {R.sm}px;
+        padding: {S.xxs}px;
+    }}
+    QMenu::item {{ padding: {S.xs - 2}px {S.lg}px; border-radius: {R.sm - 2}px; }}
+    QMenu::item:selected {{ background-color: {C.accent_soft_bg}; }}
+
+    /* ───────── Table ───────── */
+    QTableWidget {{
+        gridline-color: transparent;
+        selection-background-color: {C.accent_soft_bg};
+        selection-color: {C.text_primary};
+    }}
+    QTableWidget::item {{ padding: {S.xs}px {S.sm}px; border: none; }}
+    QHeaderView::section {{
+        background-color: {C.bg_surface};
+        color: {C.text_tertiary};
+        border: none;
+        border-bottom: 1px solid {C.border_subtle};
+        padding: {S.xs}px {S.sm}px;
+        font-size: {T.size_small}px;
+        font-weight: 600;
+        text-transform: uppercase;
+    }}
+    QTableCornerButton::section {{ background: {C.bg_surface}; border: none; }}
+
+    QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
+    QAbstractScrollArea::corner {{ background: transparent; }}
+
+    QPushButton:focus {{ outline: none; }}
 
     QSlider::groove:horizontal {{
         height: 4px;

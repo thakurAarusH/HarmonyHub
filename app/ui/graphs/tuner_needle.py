@@ -44,17 +44,24 @@ class TunerNeedle(QtWidgets.QWidget):
         self._active = active
         self._cents = max(-CENTS_RANGE, min(CENTS_RANGE, cents))
         self._target_angle = (self._cents / CENTS_RANGE) * MAX_ANGLE_DEG
+        self.update()
 
     def set_inactive(self):
 
         self._active = False
         self._target_angle = 0.0
+        self.update()
 
 
     def _on_tick(self):
         now = time.perf_counter()
         dt = min(now - self._last_tick, 1.0 / 30.0)   # clamp: a stall shouldn't fling the needle
         self._last_tick = now
+        if not self.isVisible():
+            return
+        settled = abs(self._velocity) < 0.01 and abs(self._target_angle - self._angle) < 0.01
+        if settled:
+            return
 
         accel = SPRING_K * (self._target_angle - self._angle) - SPRING_C * self._velocity
         self._velocity += accel * dt
