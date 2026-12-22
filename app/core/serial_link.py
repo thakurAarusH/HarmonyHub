@@ -12,6 +12,7 @@ unplugged and replugged, and delivers fixed-size int16 chunks through a plain
 callback. No Qt in here.
 """
 
+import re
 import threading
 import time
 
@@ -27,6 +28,7 @@ from app.config import (
 _HEADER_LEN = 5          # magic(2) + type(1) + length(2)
 _MAX_PAYLOAD = 4096
 _TEXT_DETECT_BYTES = 4096
+_TEXT_LINE = re.compile(rb"(?m)^-?\d{1,6}\r?$")
 
 
 def list_serial_ports():
@@ -70,12 +72,18 @@ class FrameParser:
         self._seen += len(data)
         events = []
 
-        if self.mode == "detect":
-            if FRAME_MAGIC in self._buf:
-                self.mode = "binary"
-            elif self._seen >= _TEXT_DETECT_BYTES:
+        # The board resets when the port opens and prints its ROM boot log at
+        # 115200 baud, which reads as kilobytes of junk at 921600. So "text"
+        # is only chosen on real evidence (many integer-only lines), and a
+        # frame header always wins, even after text mode was picked.
+        if self.mode != "binary" and FRAME_MAGIC in self._buf:
+            self.mode = "binary"
+        elif self.mode == "detect":
+            if len(_TEXT_LINE.findall(bytes(self._buf[-_TEXT_DETECT_BYTES:]))) >= 32:
                 self.mode = "text"
             else:
+                if len(self._buf) > 4 * _TEXT_DETECT_BYTES:
+                    del self._buf[:-_TEXT_DETECT_BYTES]
                 return events
 
         if self.mode == "binary":

@@ -20,6 +20,7 @@ from PyQt5.QtCore import pyqtSignal
 from app.core.serial_link import SerialLink
 from app.core.demo_source import DemoSource
 from app.core.noise_reduction import SpectralNoiseReducer
+from app.core.noise_floor import NoiseFloorTracker
 from app.core.pitch import PitchDetector
 from app.core.classifier import SoundClassifier
 from app.core.recorder import Recorder
@@ -56,6 +57,9 @@ class AudioEngine(QtCore.QObject):
         self.noise_reducer: SpectralNoiseReducer | None = None   # sized from the first chunk
         self.pitch_detector = PitchDetector(reference_hz=reference_hz)
         self.classifier = SoundClassifier()
+        # Real rooms are louder than any fixed "silence" level, so the pitch and
+        # classifier silence gate follows the measured floor of the cleaned signal.
+        self._out_floor: NoiseFloorTracker | None = None
         self.recorder = Recorder()
         self.session_logger = SessionLogger()
 
@@ -167,12 +171,17 @@ class AudioEngine(QtCore.QObject):
 
         if self.noise_reducer is None or self.noise_reducer.hop != len(raw_chunk):
             self.noise_reducer = SpectralNoiseReducer(hop=len(raw_chunk))
+            self._out_floor = NoiseFloorTracker(SAMPLE_RATE / len(raw_chunk))
 
         if self.noise_reduction_enabled:
             processed = self.noise_reducer.process(raw_chunk)
         else:
             self.noise_reducer.process(raw_chunk)   # keep the noise estimate warm
             processed = raw_chunk.astype(np.float32)
+
+        silence = self._out_floor.update(processed)
+        self.pitch_detector.silence = silence
+        self.classifier.silence = silence
 
         processed_i16 = np.clip(processed, -32768, 32767).astype(np.int16)
         n = len(processed_i16)

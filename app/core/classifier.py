@@ -8,6 +8,7 @@ from app.config import SAMPLE_RATE, SILENCE_RMS_THRESHOLD
 class SoundClassifier:
     def __init__(self, sr: int = SAMPLE_RATE):
         self.sr = sr
+        self.silence = SILENCE_RMS_THRESHOLD    # raised by the engine to the room's floor
         self.sub_len = int(0.02 * sr)
         self.sub_hop = int(0.01 * sr)
 
@@ -17,7 +18,7 @@ class SoundClassifier:
 
         window = window.astype(np.float32)
         rms_total = float(np.sqrt(np.mean(window ** 2)))
-        if rms_total < SILENCE_RMS_THRESHOLD:
+        if rms_total < self.silence:
             return "Silence", 1.0
 
         n_sub = (len(window) - self.sub_len) // self.sub_hop
@@ -27,7 +28,7 @@ class SoundClassifier:
         else:
             energies = np.array([rms_total])
 
-        onset_thresh = max(SILENCE_RMS_THRESHOLD * 1.5, np.median(energies) * 1.8)
+        onset_thresh = max(self.silence * 1.5, np.median(energies) * 1.8)
         rising = (energies[1:] > onset_thresh) & (energies[1:] > energies[:-1] * 1.5)
         onsets = int(np.count_nonzero(rising))
 
