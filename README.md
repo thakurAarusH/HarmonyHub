@@ -319,8 +319,16 @@ HarmonyHub
 ├── synth           Arduino Nano code for the synth
 ├── docs            hardware guide and troubleshooting
 ├── assets          photos and screenshots
+├── tests           automated tests, no hardware needed
 ├── main.py         starts the app
 └── run.sh          sets up Python and starts the app
+```
+
+Run the tests with:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 How the sound travels:
