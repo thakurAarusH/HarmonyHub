@@ -105,10 +105,10 @@ class SongIdentifier(QtCore.QObject):
         path = os.path.join(self.library_dir, f"{track_id}.json")
         with open(path, "w") as f:
             json.dump(record, f)
+        # one lock for copy, add and swap, or songs saved together overwrite each other
         with self._lock:
             tracks, index = dict(self.tracks), {k: list(v) for k, v in self._index.items()}
-        self._register(record, tracks, index)
-        with self._lock:
+            self._register(record, tracks, index)
             self.tracks, self._index = tracks, index
         return track_id
 

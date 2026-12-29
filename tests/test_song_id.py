@@ -1,4 +1,5 @@
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -70,6 +71,27 @@ def test_library_survives_a_restart_rename_and_remove(library, tmp_path):
     library.remove_track(drop)
     again = SongIdentifier(library_dir=str(tmp_path))
     assert {k: v["name"] for k, v in again.tracks.items()} == {keep: "renamed"}
+
+
+def test_songs_saved_at_the_same_time_are_all_kept(library, monkeypatch):
+    # importing several files saves each one on its own thread
+    register, barrier = library._register, threading.Barrier(2, timeout=0.5)
+
+    def register_together(*args):
+        try:
+            barrier.wait()
+        except threading.BrokenBarrierError:
+            pass   # the other thread is being held back, which is fine
+        register(*args)
+
+    monkeypatch.setattr(library, "_register", register_together)
+    threads = [threading.Thread(target=library.add_track, args=(melody(s), f"song {s}"))
+               for s in (1, 2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(v["name"] for v in library.tracks.values()) == ["song 1", "song 2"]
 
 
 def test_corrupt_and_old_files_are_skipped(tmp_path):
